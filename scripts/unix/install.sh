@@ -78,6 +78,7 @@ py_json() {
     "$PY" -
 }
 
+MCP_TEMPLATE="none"
 ONLY="all"
 
 usage() {
@@ -90,6 +91,7 @@ Usage: bash install.sh [options]
                                --only claude,antigravity
                                --only managed          (enforcement layers only)
                                --only claude-managed   (specific target)
+  --mcp-template <name>  Optional MCP template: none (default) or code-quality
   --list-targets         List available targets and selectors and exit
   --skip-tools           Do not download gitleaks/trivy
   --skip-vscode          Do not install VS Code extensions
@@ -115,6 +117,8 @@ while [[ $# -gt 0 ]]; do
         --only)         shift; ONLY="${1:-}"
                         [[ -n "$ONLY" ]] || { error "--only requires a value"; exit 2; } ;;
         --only=*)       ONLY="${1#*=}" ;;
+        --mcp-template) shift; MCP_TEMPLATE="${1:-}" ;;
+        --mcp-template=*) MCP_TEMPLATE="${1#*=}" ;;
         --list-targets) exec "${PY:-python3}" "$SCRIPT_DIR/lib/apply_targets.py" \
                              --root "$SCRIPT_DIR" --list-targets ;;
         --skip-tools)   SKIP_TOOLS=true ;;
@@ -126,6 +130,15 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
+
+case "$MCP_TEMPLATE" in
+    none) ;;
+    code-quality)
+        [[ "$ONLY" == "all" ]] || { echo "MCP template requires the default --only all selection" >&2; exit 2; }
+        ONLY="all,template-code-quality"
+        ;;
+    *) echo "--mcp-template must be none or code-quality" >&2; exit 2 ;;
+esac
 
 if [[ -n "$EXPERIMENTAL_RECEIPT_DIR" && "$DRY_RUN" == false ]]; then
     if [[ ! -f "$SCRIPT_DIR/scripts/rollback/rollback.py" || ! -f "$SCRIPT_DIR/lib/git_config_receipt.py" ]]; then
@@ -587,7 +600,7 @@ echo ""
 echo -e "${GREEN}Installation complete!${NC}"
 echo ""
 echo -e "  ${CYAN}AI Configuration${NC}"
-if [[ "$ONLY" == "all" ]]; then
+if [[ ",$ONLY," == *,all,* ]]; then
     echo "    Claude Code / Claude Desktop / Codex CLI / Antigravity"
 else
     echo "    PARTIAL INSTALLATION -- selection: $ONLY"

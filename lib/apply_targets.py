@@ -699,7 +699,7 @@ def known_selectors(targets):
 def filter_by_selector(targets, only):
     """Resolves --only selectors. Aborts on unknown selectors (seletor desconhecido)."""
     if not only:
-        return targets
+        only = {"all"}
 
     valid = known_selectors(targets)
     bad = sorted(s for s in only if s not in valid)
@@ -708,13 +708,11 @@ def filter_by_selector(targets, only):
         err(f"valid selectors: {', '.join(sorted(valid))}")
         sys.exit(2)
 
-    if "all" in only:
-        return targets
 
     out = []
     for t in targets:
         names = {t["id"]} | set(t.get("selectors", []))
-        if names & only:
+        if names & only or ("all" in only and not t.get("optional_template", False)):
             out.append(t)
     return out
 

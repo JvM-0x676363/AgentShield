@@ -40,6 +40,9 @@ agent-shield/
 │   └── vendor-codex-cli-pointer.md
 ├── targets/
 │   ├── README.md
+│   ├── antigravity-code-quality.json
+│   ├── claude-code-quality.json
+│   ├── claude-desktop-code-quality.json
 │   ├── antigravity.json
 │   ├── claude-code.json
 │   ├── claude-managed.json

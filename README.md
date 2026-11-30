@@ -65,7 +65,13 @@ and [Bitbucket migration notes](integrations/bitbucket/README.md).
 AgentShield configures every supported target by default. Use `-Only` or
 `--only` when the workstation needs a specific agent. Valid selectors are
 listed with `-ListTargets` or `--list-targets`. Claude Desktop has no
-configuration target after removal of the scanner MCP.
+baseline configuration target. To register the optional local Semgrep MCP for
+Claude Code, Claude Desktop (Windows/macOS) and Antigravity, pass
+`-McpTemplate code-quality` or `--mcp-template code-quality` with the default
+target selection. This registers a command with repository access. Review the
+Semgrep binary on PATH and its rules source before enabling it. The installer
+does not install Semgrep. Omitting the option preserves existing user entries.
+Codex retains its explicit empty MCP allowlist.
 
 Windows PowerShell:
 
