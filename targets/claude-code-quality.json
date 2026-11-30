@@ -1,0 +1,18 @@
+{
+  "id": "claude-code-quality",
+  "label": "Claude Code code-quality MCP template",
+  "tool": "claude-code",
+  "scope": "user",
+  "requires_admin": false,
+  "optional_template": true,
+  "selectors": ["template-code-quality", "mcp-semgrep"],
+  "enforcement": {"windows": "advisory", "linux": "advisory", "darwin": "advisory"},
+  "$comment": "Optional template; it is never selected by 'all'. Risk: medium. Semgrep MCP executes a local binary with repository access. Select explicitly after validating the installed binary and rules source.",
+  "files": [{
+    "dest": {"windows": "${HOME}/.claude.json", "linux": "${HOME}/.claude.json", "darwin": "${HOME}/.claude.json"},
+    "format": "json",
+    "strategy": "merge-mcp",
+    "mcp_key": "mcpServers",
+    "payload": {"mcpServers": {"semgrep": {"command": "semgrep", "args": ["mcp"], "env": {"SEMGREP_RULES": "p/default"}}}}
+  }]
+}

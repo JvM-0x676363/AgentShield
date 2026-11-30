@@ -15,6 +15,7 @@ fi
 MARKER="<!-- security-team-block -->"
 DRY_RUN=false
 FORCE=false
+MCP_TEMPLATE="none"
 ONLY="all"   # default; overwritten by --only in parse below
 OUTPUT_MODE="Console"
 SKIP_TOOLS=false
@@ -43,13 +44,24 @@ while [[ $# -gt 0 ]]; do
                    ONLY="${1:-}"
                    [[ -n "$ONLY" ]] || { echo "[ERROR] --only requires a value" >&2; exit 2; } ;;
         --only=*)  ONLY="${1#*=}" ;;
+        --mcp-template) shift; MCP_TEMPLATE="${1:-}" ;;
+        --mcp-template=*) MCP_TEMPLATE="${1#*=}" ;;
         --list-targets) exec "${PY:-python3}" "$SCRIPT_DIR/lib/apply_targets.py" \
                             --root "$SCRIPT_DIR" --list-targets ;;
-        -h|--help) echo "Usage: sudo bash deploy.sh [--dry-run] [--force] [--skip-tools] [--skip-vscode] [--output-mode Console|Json|Quiet] [--only <selectors>] [--list-targets] [--experimental-receipt-dir <absolute-dir>]"; exit 0 ;;
+        -h|--help) echo "Usage: sudo bash deploy.sh [--dry-run] [--force] [--skip-tools] [--skip-vscode] [--output-mode Console|Json|Quiet] [--only <selectors>] [--mcp-template none|code-quality] [--list-targets] [--experimental-receipt-dir <absolute-dir>]"; exit 0 ;;
         *)         echo "[ERROR] unknown option: $1" >&2; exit 2 ;;
     esac
     shift
 done
+
+case "$MCP_TEMPLATE" in
+    none) ;;
+    code-quality)
+        [[ "$ONLY" == "all" ]] || { echo "MCP template requires the default --only all selection" >&2; exit 2; }
+        ONLY="all,template-code-quality"
+        ;;
+    *) echo "--mcp-template must be none or code-quality" >&2; exit 2 ;;
+esac
 
 RUN_ID="$(command -v uuidgen >/dev/null 2>&1 && uuidgen || printf '%s-%s' "$(date +%s)" "$$")"
 STARTED_AT_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

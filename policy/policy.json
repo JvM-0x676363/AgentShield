@@ -111,8 +111,9 @@
       ]
     },
     "mcp_governance": {
-      "rationale": "An MCP server executes code with repository access. The baseline supplies no MCP server. Outside Codex, developers add servers themselves; Codex keeps an explicit empty requirements.toml allowlist. This is baseline governance everywhere and technical restriction only in Codex.",
+      "rationale": "An MCP server executes code with repository access. The default installation supplies no MCP server. The optional code-quality template registers a user-provided local scanner for Claude Code, Claude Desktop and Antigravity; Codex keeps an explicit empty requirements.toml allowlist. This is baseline governance everywhere and technical restriction only in Codex.",
       "required": [],
+      "optional_templates": {"code-quality": ["claude-code-quality", "claude-desktop-code-quality", "antigravity-code-quality"]},
       "allowed": [
         "aws-mcp",
         "azion",

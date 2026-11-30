@@ -1,0 +1,18 @@
+{
+  "id": "antigravity-code-quality",
+  "label": "Antigravity code-quality MCP template",
+  "tool": "antigravity",
+  "scope": "user",
+  "requires_admin": false,
+  "optional_template": true,
+  "selectors": ["template-code-quality", "mcp-semgrep"],
+  "enforcement": {"windows": "advisory", "linux": "advisory", "darwin": "advisory"},
+  "$comment": "Optional template; it is never selected by 'all'. Risk: medium. Semgrep MCP executes a local binary with repository access.",
+  "files": [{
+    "dest": {"windows": "${HOME}/.gemini/config/mcp_config.json", "linux": "${HOME}/.gemini/config/mcp_config.json", "darwin": "${HOME}/.gemini/config/mcp_config.json"},
+    "format": "json",
+    "strategy": "merge-mcp",
+    "mcp_key": "mcpServers",
+    "payload": {"mcpServers": {"semgrep": {"command": "semgrep", "args": ["mcp"], "env": {"SEMGREP_RULES": "p/default"}}}}
+  }]
+}

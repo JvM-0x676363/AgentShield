@@ -2445,8 +2445,15 @@ for mid, m in sorted(manifests.items()):
         if isinstance(servers, dict) and servers:
             mcp_sets[mid] = set(servers)
 
-check(not mcp_sets, "  no MCP server is distributed", sorted(mcp_sets))
 _mcp = intents["mcp_governance"]
+_optional = set(_mcp["optional_templates"]["code-quality"])
+check(set(mcp_sets) == _optional, "  only code-quality targets provide MCP servers")
+for mid in sorted(_optional):
+    target = manifests.get(mid, {})
+    check(target.get("optional_template") is True and target.get("scope") == "user"
+          and "template-code-quality" in target.get("selectors", [])
+          and "all" not in target.get("selectors", []) and mcp_sets.get(mid) == {"semgrep"},
+          "  %s requires explicit user-scope selection" % mid)
 check(_mcp["required"] == [], "  no MCP server is required")
 for _rel in ("policy/codex-requirements.toml", "policy/codex-requirements-unix.toml"):
     _requirements = read(_rel)
@@ -2454,6 +2461,15 @@ for _rel in ("policy/codex-requirements.toml", "policy/codex-requirements-unix.t
           "  %s keeps an explicit empty MCP allowlist" % _rel)
 
 # =============================================================================
+section("12a. MCP template selection")
+for _suite in ("mcp-template-entrypoints.py", "mcp-template-selection.py"):
+    if _suite == "mcp-template-selection.py" and not (shutil.which("pwsh") or shutil.which("powershell")):
+        check(False, "  MCP engine parity requires PowerShell", warn_only=True)
+        continue
+    _run = subprocess.run([sys.executable, os.path.join(ROOT, "tests", _suite)],
+                          capture_output=True, text=True)
+    check(_run.returncode == 0, "  " + _suite, "exit=%s" % _run.returncode)
+
 section("12b. Documentation coverage")
 # =============================================================================
 # Adding a tool and forgetting to document it is an expected failure mode.

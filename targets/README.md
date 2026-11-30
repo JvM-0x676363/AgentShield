@@ -90,3 +90,10 @@ machine scope.
 Context files such as `CLAUDE.md`, `AGENTS.md`, and `GEMINI.md` use `md-block`
 and `compose`. The full security review playbook is delivered with `overwrite`
 and is read only for reviews; it must not be composed into every prompt.
+
+## Optional code-quality targets
+
+The `template-code-quality` selector (alias `mcp-semgrep`) enables claude-code-quality,
+claude-desktop-code-quality and antigravity-code-quality. The default all
+selection skips optional targets. To verify a deployment that opted in, use
+`verify-install.py --only all,template-code-quality`.

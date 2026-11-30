@@ -1030,7 +1030,7 @@ if ($Scope -ne "all") { $scopes = @($Scope) }
 
 $filtered = @()
 foreach ($t in $allTargets) {
-    if (-not $onlySet.Contains("all")) {
+    if (-not $onlySet.Contains("all") -or $t.optional_template) {
         $names = Get-TargetNames -Target $t
         $hit = $false
         foreach ($n in $names) { if ($onlySet.Contains($n)) { $hit = $true } }

@@ -25,7 +25,7 @@ and JSON parsing, policy-to-payload intent, protected permission rules,
 installer parity, generated Claude runtime-rule coverage, packaging coverage, hook behavior,
 vendor configuration, documentation links, and numeric documentation claims.
 
-The suite grew from ~90 to ~1080 checks as support expanded across agents,
+The suite grew from ~90 to ~1370 checks as support expanded across agents,
 platforms, deployment paths, and managed Codex requirements.
 
 ## Endpoint installation verification

@@ -11,12 +11,19 @@ param(
     # AI config selectors: all | claude | codex | antigravity
     # | vscode | managed | <target id>. Default: all.
     [string[]]$Only = @("all"),
+    [ValidateSet("none", "code-quality")]
+    [string]$McpTemplate = "none",
     [switch]$ListTargets,
     [string]$ExperimentalReceiptDir,
     [string]$LogPath = (Join-Path $env:SystemRoot "Temp\agent-shield-deploy.log"),
     [ValidateSet("Console", "Json", "Quiet")]
     [string]$OutputMode = "Console"
 )
+
+if ($McpTemplate -ne "none") {
+    if ($Only.Count -ne 1 -or $Only[0] -ne "all") { throw "-McpTemplate requires the default -Only all selection." }
+    $Only += "template-$McpTemplate"
+}
 
 $ScriptLocation = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 # Source checkout: scripts\windows\. Distribution ZIP: package root.

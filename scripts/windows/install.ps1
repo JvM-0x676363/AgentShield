@@ -12,6 +12,8 @@
 param(
     [switch]   $DryRun,
     [string[]] $Only = @("all"),
+    [ValidateSet("none", "code-quality")]
+    [string]$McpTemplate = "none",
     [switch]   $ListTargets,
     [switch]   $SkipTools,
     [switch]   $SkipVSCode,
@@ -19,6 +21,11 @@ param(
     [ValidateSet("Console", "Json", "Quiet")]
     [string]   $OutputMode = "Console"
 )
+
+if ($McpTemplate -ne "none") {
+    if ($Only.Count -ne 1 -or $Only[0] -ne "all") { throw "-McpTemplate requires the default -Only all selection." }
+    $Only += "template-$McpTemplate"
+}
 
 $ScriptLocation = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 # Source checkout: scripts\windows\. Distribution ZIP: package root. Both layouts
