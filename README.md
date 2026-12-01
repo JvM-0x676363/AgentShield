@@ -50,7 +50,7 @@ Clone the source repository or extract a release ZIP, review the policy files,
 then choose the execution model that matches your endpoint. Source commands use
 `scripts/`; the release ZIP puts the runnable entry points at its root.
 
-Download `agent-shield.zip` from the [v1.1.1 release](https://github.com/JvM-0x676363/AgentShield/releases/tag/v1.1.1)
+Download `agent-shield.zip` from the [latest release](https://github.com/JvM-0x676363/AgentShield/releases/latest)
 for endpoint installation. Falcon RTR and VS Code GPO operators also need
 `agent-shield-integrations.zip` from the same release. Verify each download
 against its published SHA-256. The packaged Windows and Unix Falcon apply
