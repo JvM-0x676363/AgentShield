@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here.
 
+## 1.2.0 - 2026-11-30
+
+- Added the opt-in `code-quality` MCP template for Claude Code, Claude Desktop
+  on Windows and macOS, and Antigravity. The template registers a locally
+  provided Semgrep binary. The default installation adds no MCP server, and
+  Codex keeps an explicit empty managed MCP allowlist.
+
 ## 1.1.1 - 2026-11-26
 
 - The Windows and Unix Falcon RTR apply scripts in the operator ZIP now contain
