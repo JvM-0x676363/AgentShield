@@ -1,4 +1,4 @@
-# AgentShield
+# <img src="docs/assets/agentshield-logo.png" alt="AgentShield" width="440">
 
 Security baselines, deployment tooling, and validation for AI coding agents.
 
