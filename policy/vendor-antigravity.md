@@ -33,6 +33,9 @@ where it no longer asked. The permissions target now declares
 `stricter_list_wins`: after the merge, both engines drop from `ask` and
 `allow` every rule that a stricter list holds, including rules the developer
 added there. `verify-install.py` reports any rule left in two lists.
+Verified on the same machine and CLI: reinstalling `strict` over the file
+with the leftovers reported `-4 duplicates`, the verifier found no rule in
+two lists, and `npm run probe` asked again.
 
 Defaults worth knowing: the active project directory is auto-allowed for read
 and write; web/MCP/non-workspace operations ask. With this deployment's

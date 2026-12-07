@@ -231,7 +231,9 @@ Closed backlog items, kept for their decisions:
   matching the same line asked. The merge only adds rules, so `strict` after
   `balanced` left `npm run` in both lists. The manifest field
   `stricter_list_wins` makes both engines drop a rule from any list milder
-  than one that holds it; validator section 7b3 guards it. Not yet run on
+  than one that holds it; validator section 7b3 guards it. Verified on
+  Windows: reinstalling `strict` removed the 4 leftover duplicates, and
+  `npm run probe` asked again. Not yet run on
   Linux or macOS.
 - **Antigravity CLI on Windows needs full-line rules (fixed in v1.3.0).** CLI
   1.5.25 ran `curl --version` despite `command(curl)` in deny, because Windows
