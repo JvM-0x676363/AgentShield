@@ -53,10 +53,13 @@ $tmp = Join-Path $tmpBase ("detector-profile-" + [guid]::NewGuid().ToString("N")
 New-Item -ItemType Directory -Path $tmp | Out-Null
 $marker = Join-Path $tmp "agentshield-profile.json"
 $settingsFile = Join-Path $tmp "managed-settings.json"
-function New-Settings([bool]$Lock) {
+function New-Settings([bool]$Lock, [bool]$Nested = $false) {
     $lockText = "false"
     if ($Lock) { $lockText = "true" }
-    return '{"permissions":{"disableBypassPermissionsMode":"disable","allowManagedPermissionRulesOnly":' + $lockText + '},"allowManagedHooksOnly":true}'
+    if ($Nested) {
+        return '{"permissions":{"disableBypassPermissionsMode":"disable","allowManagedPermissionRulesOnly":' + $lockText + '},"allowManagedHooksOnly":true}'
+    }
+    return '{"permissions":{"disableBypassPermissionsMode":"disable"},"allowManagedPermissionRulesOnly":' + $lockText + ',"allowManagedHooksOnly":true}'
 }
 $profileCases = @(
     @{ Label = "no marker, lock on: balanced passes"; Marker = $null; Lock = $true; Expect = $true },
@@ -64,13 +67,14 @@ $profileCases = @(
     @{ Label = "strict marker, lock on passes"; Marker = "strict"; Lock = $true; Expect = $true },
     @{ Label = "developer marker, lock off passes"; Marker = "developer"; Lock = $false; Expect = $true },
     @{ Label = "developer marker, lock on fails"; Marker = "developer"; Lock = $true; Expect = $false },
-    @{ Label = "unknown marker fails"; Marker = "Developer"; Lock = $false; Expect = $false }
+    @{ Label = "unknown marker fails"; Marker = "Developer"; Lock = $false; Expect = $false },
+    @{ Label = "lock nested under permissions fails"; Marker = "balanced"; Lock = $true; Nested = $true; Expect = $false }
 )
 try {
     foreach ($case in $profileCases) {
         Remove-Item -LiteralPath $marker -ErrorAction SilentlyContinue
         if ($null -ne $case.Marker) { [IO.File]::WriteAllText($marker, '{"profile":"' + $case.Marker + '"}', $enc) }
-        [IO.File]::WriteAllText($settingsFile, (New-Settings $case.Lock), $enc)
+        [IO.File]::WriteAllText($settingsFile, (New-Settings $case.Lock ([bool]$case.Nested)), $enc)
         $script:checks = @()
         [void](Test-ClaudeManagedSettings -MarkerPath $marker -SettingsPath $settingsFile)
         $got = (@($script:checks | Where-Object { -not $_.passed }).Count -eq 0)

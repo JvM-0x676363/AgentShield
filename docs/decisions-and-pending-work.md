@@ -217,6 +217,13 @@ can override a specific permission.
 
 Closed backlog items, kept for their decisions:
 
+- **Claude Code rules lock was in the wrong place (fixed in v1.3.1).** The
+  `balanced` control of the profile procedure showed Claude Code 2.1.337
+  applying a user-level deny under `allowManagedPermissionRulesOnly: true`.
+  The key sat inside `permissions`, which Claude Code ignores without a
+  warning; the documented key is top-level. The detector, status line,
+  profile patch, and validator all read the same wrong path, so every check
+  passed. Validator checks now fail on a nested copy.
 - **Antigravity CLI on Windows needs full-line rules (fixed in v1.3.0).** CLI
   1.5.25 ran `curl --version` despite `command(curl)` in deny, because Windows
   shells match the whole line. The manifest field `command_regex_by_os` makes

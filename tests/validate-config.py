@@ -741,12 +741,16 @@ if "claude-managed" in manifests:
     check("disableBypassPermissionsMode" in txt,
           "  claude-managed: disableBypassPermissionsMode present")
     check('"disable"' in txt, "  claude-managed: value 'disable'")
-    _pay = {}
-    for f in manifests["claude-managed"].get("files", []):
-        _pay.update(f.get("payload", {}) or {})
-        _pay.update((f.get("payload", {}) or {}).get("permissions", {}) or {})
-    for key in ("allowManagedPermissionRulesOnly", "allowManagedHooksOnly"):
-        check(key in _pay, "  claude-managed: %s present" % key)
+    # Both locks are top-level keys of managed-settings.json. Claude Code ignores
+    # a copy inside permissions, so presence there does not count.
+    _ms = [f.get("payload") for f in manifests["claude-managed"].get("files", [])
+           if isinstance(f.get("payload"), dict) and "permissions" in f["payload"]]
+    check(len(_ms) == 1, "  claude-managed: one managed-settings payload", len(_ms))
+    for _p in _ms[:1]:
+        for key in ("allowManagedPermissionRulesOnly", "allowManagedHooksOnly"):
+            check(_p.get(key) is True, "  claude-managed: top-level %s is true" % key)
+            check(key not in (_p.get("permissions") or {}),
+                  "  claude-managed: %s not nested under permissions" % key)
 
     _rm = [f for f in manifests["claude-managed"]["files"]
            if f.get("strategy") == "remove"
@@ -985,10 +989,12 @@ def _perm_de(target, estrategias):
     return None
 
 
+# The lock is a top-level key; reading it from permissions would find nothing
+# and leave this superset check with no target to verify.
 _gerenciados = [t for t in manifests.values()
-                if (_perm_de(t, ("overwrite",)) or {}).get("allowManagedPermissionRulesOnly")
-                or any(fl.get("payload", {}).get("permissions", {})
-                       .get("allowManagedPermissionRulesOnly")
+                if any(fl.get("strategy") == "overwrite"
+                       and isinstance(fl.get("payload"), dict)
+                       and fl["payload"].get("allowManagedPermissionRulesOnly") is True
                        for fl in t.get("files", []))]
 
 for tg in _gerenciados:
@@ -1043,11 +1049,14 @@ for _m in manifests.values():
 
 for _mid, _scope, _tool, _fl in _specs_perm:
     _por = {}
+    _full = {}
     for _nome in _PROFILES:
         _pay, _erro = _perfil_payload(_fl, _nome)
         check(_pay is not None, "%s: %s patch applies cleanly" % (_mid, _nome), _erro or "")
+        _full[_nome] = _pay or {}
         _por[_nome] = (_pay or {}).get("permissions", {})
     _b, _st, _dv = _por["balanced"], _por["strict"], _por["developer"]
+    _fb, _fst, _fdv = _full["balanced"], _full["strict"], _full["developer"]
     _lst = lambda d, k: set(d.get(k, []))  # noqa: E731
     check(_lst(_st, "deny") >= _lst(_b, "deny"),
           "%s: strict deny keeps every balanced deny" % _mid,
@@ -1061,19 +1070,28 @@ for _mid, _scope, _tool, _fl in _specs_perm:
     for _k in ("deny", "ask", "allow"):
         check(_dv.get(_k) == _b.get(_k),
               "%s: developer %s list equals balanced" % (_mid, _k))
-    _extra = sorted(k for k in set(_b) | set(_dv)
-                    if k not in ("deny", "ask", "allow") and _b.get(k) != _dv.get(k))
+    _extra = sorted(["permissions." + k for k in set(_b) | set(_dv)
+                     if k not in ("deny", "ask", "allow") and _b.get(k) != _dv.get(k)]
+                    + [k for k in set(_fb) | set(_fdv)
+                       if k != "permissions" and _fb.get(k) != _fdv.get(k)])
     check(_extra in ([], ["allowManagedPermissionRulesOnly"]),
-          "%s: developer changes only allowManagedPermissionRulesOnly" % _mid, _extra)
+          "%s: developer changes only the top-level allowManagedPermissionRulesOnly" % _mid,
+          _extra)
     for _k in ("disableBypassPermissionsMode",):
         if _k in _b:
             check(all(_por[n].get(_k) == _b[_k] for n in _PROFILES),
                   "%s: %s identical in every profile" % (_mid, _k))
-    if _scope == "machine" and "allowManagedPermissionRulesOnly" in _b:
-        check(_b.get("allowManagedPermissionRulesOnly") is True
-              and _st.get("allowManagedPermissionRulesOnly") is True
-              and _dv.get("allowManagedPermissionRulesOnly") is False,
-              "%s: rules lock is on in strict and balanced, off only in developer" % _mid)
+    # Claude Code reads the rules lock only at the top level; a copy inside
+    # permissions is ignored, which left the lock off until v1.3.1.
+    check("allowManagedPermissionRulesOnly" not in _b,
+          "%s: rules lock is not nested under permissions" % _mid)
+    if _scope == "machine" and _tool == "claude-code":
+        check(_fb.get("allowManagedPermissionRulesOnly") is True
+              and _fst.get("allowManagedPermissionRulesOnly") is True
+              and _fdv.get("allowManagedPermissionRulesOnly") is False,
+              "%s: top-level rules lock is on in strict and balanced, off only in developer"
+              % _mid,
+              [_full[n].get("allowManagedPermissionRulesOnly") for n in _PROFILES])
 
 # The managed deny/ask lists stay a superset of the user lists in each profile.
 for _mid, _scope, _tool, _fl in _specs_perm:
@@ -1789,6 +1807,11 @@ if check(os.path.isfile(os.path.join(ROOT, SL)), "exists: %s" % SL):
     # nothing, and reporting 'on' would be the same false claim.
     check("allowManagedPermissionRulesOnly" in sltxt,
           "  checks keys, not merely managed-settings existence")
+    # The rules lock is top-level; reading it from permissions reported 'on'
+    # for a lock Claude Code ignored.
+    check('data.get("allowManagedPermissionRulesOnly")' in sltxt
+          and 'perms.get("allowManagedPermissionRulesOnly")' not in sltxt,
+          "  reads the rules lock at the top level, not under permissions")
 
 # =============================================================================
 section("6c. Managed policy layer (CLAUDE.md)")

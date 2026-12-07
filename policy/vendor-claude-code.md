@@ -119,16 +119,19 @@ Keys this deployment relies on:
 - `permissions.disableBypassPermissionsMode: "disable"` - blocks
   `--dangerously-skip-permissions`, which is the single flag that removes the
   approval step protecting everything else.
-- `permissions.allowManagedPermissionRulesOnly: true` - permission rules from
-  user/project/local files are ignored, so a dev cannot self-grant `allow`.
+- `allowManagedPermissionRulesOnly: true`, a **top-level** key - permission
+  rules from user/project/local files are ignored, so a dev cannot
+  self-grant `allow`. Claude Code ignores this key inside `permissions`, and
+  silently: AgentShield wrote it there until v1.3.1, so the lock was off on
+  every machine. Claude Code 2.1.337 then applied a user-level deny, which the
+  lock would have dropped.
   The trap in this key: it ignores the **whole** user-level permission block,
   `deny` included - and that covers the deny rules this very package installs
   at user scope. If the managed file lists fewer deny rules than the user
   file, turning enforcement **on** silently turns protection **down**.
-  Measured on a real machine here: 18 managed rules against 33 user rules,
-  losing every absolute-path variant (`//c/Users/**`, `//home/**`,
-  `//Users/**`) of `.ssh`, `.aws/credentials`, `.gnupg` and `.kube/config`.
-  The `~/...` forms still covered the current user, so nothing looked broken.
+  Counted here once: 18 managed rules against 33 user rules, missing every
+  absolute-path variant (`//c/Users/**`, `//home/**`, `//Users/**`) of
+  `.ssh`, `.aws/credentials`, `.gnupg` and `.kube/config`.
   The invariant: **the managed deny/ask lists must be a superset of the
   user-scope ones.** `validate-config.py` fails the build otherwise.
 - `allowManagedHooksOnly: true` - hooks may only come from managed settings.

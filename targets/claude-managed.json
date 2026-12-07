@@ -69,7 +69,6 @@
       "payload": {
         "permissions": {
           "disableBypassPermissionsMode": "disable",
-          "allowManagedPermissionRulesOnly": true,
           "deny": [
             "Read(**/.env)",
             "Edit(**/.env)",
@@ -259,6 +258,7 @@
             "Bash(git ls-files:*)"
           ]
         },
+        "allowManagedPermissionRulesOnly": true,
         "allowManagedHooksOnly": true,
         "statusLine": {
           "type": "command",
@@ -300,7 +300,7 @@
         },
         "developer": {
           "set": {
-            "permissions.allowManagedPermissionRulesOnly": false
+            "allowManagedPermissionRulesOnly": false
           }
         }
       },
