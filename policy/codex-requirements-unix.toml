@@ -1,3 +1,8 @@
+# Security baseline: least privilege, explicit approval and deny-by-default.
+# References: NIST SSDF SP 800-218 (PO.5, PS.1); OWASP Top 10 for Agentic
+# Applications 2026.
+# Scope: mandatory baseline; optional templates cannot weaken it.
+#
 # Unix requirements.toml source. The native :workspace profile already excludes
 # HOME; repeating absolute stores makes Bubblewrap mount paths outside its new
 # root and fail before bootstrap.

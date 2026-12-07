@@ -64,17 +64,21 @@ line. The intended pattern is:
 
 ```text
 Security baseline: least privilege, explicit approval and deny-by-default.
-References: NIST SSDF SP 800-218 (PO.3, PO.5, PS.1, PW.8);
-OWASP ASVS (V1, V2, V7, V14); OWASP Secure Coding with AI.
-Vendor docs: <official URL>
+References: NIST SSDF SP 800-218 (<practices for this file>);
+OWASP ASVS 5.0; OWASP Top 10 for Agentic Applications 2026.
 Scope: mandatory baseline; optional templates cannot weaken it.
 ```
 
 Optional templates add their risk level, the need for explicit selection, and
 the access limits they preserve.
 
-This is the intended pattern. The policy files on `main` do not carry these
-headers yet (backlog item 9).
+`policy/core-runtime.md`, `policy/policy.json` (its `references` key), and the
+three Codex TOML files carry these headers, and `validate-config.py` checks
+that each one keeps them in its header. ASVS is cited without chapter
+numbers: the earlier draft used ASVS 4.0.3 numbering (V1, V2, V7, V14), which
+points at different chapters in ASVS 5.0, the edition the playbook uses. The
+`Vendor docs:` line is not added yet; add one only with a verified official
+URL.
 
 ### Criteria for deny, ask/prompt, and allow
 
@@ -177,11 +181,10 @@ pull request.
      `forbidden`, and the audit needs network that the managed sandbox closes.
    - `pip install` stays forbidden in Codex; the draft had relaxed it to
      prompt.
-9. **NIST/OWASP reference headers** in `policy/core-runtime.md`,
-   `policy/policy.json`, and the Codex TOML files, following the pattern under
-   "Normative references in files". `core-runtime.md` must stay under the
-   validator's 4,000-character limit, and the Claude runtime rule must be
-   regenerated.
+9. **NIST/OWASP reference headers: done.** See "Normative references in
+   files". The SSDF practices cited per file are PO.5, PS.1, PW.4 and PW.5
+   for the runtime baseline, PO.5 and PS.1 for the Codex requirements, and
+   PO.3, PO.5 and PW.8 for the Codex managed defaults.
 10. **Rollback roadmap: done.** `docs/roadmap.md` now has a "Cross-platform
     uninstall and rollback" section. It points to the receipt coverage in
     `docs/SCRIPT-REFERENCE.md` instead of repeating it, and keeps the draft's
