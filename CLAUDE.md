@@ -46,6 +46,7 @@ powershell -NoProfile -File tests/hooks/runtime-preflight-windows.test.ps1
 python tests/rollback-created-file.py                      # Unix/WSL rollback receipts
 powershell -NoProfile -File tests/rollback-windows.ps1     # Windows rollback; uses tmp/
 python tests/mcp-template-selection.py
+python tests/scanner-staged-iac.py                         # staged Trivy scope; needs git + trivy
 cd hooks/claude/native && go test ./...                    # native hook prototype
 bash tests/simulate-all.sh                                 # Tier 2: drives real agent CLIs, needs model credentials
 ```
