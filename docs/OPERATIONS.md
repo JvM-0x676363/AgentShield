@@ -58,6 +58,53 @@ On Linux/macOS, a real `install.sh` run also records a user-only transcript at
 `~/.local/state/agentshield/agent-shield-install.log`. It is mode `0600` and
 is not created by a dry-run.
 
+## Deployment profiles
+
+Every entry point takes one deployment profile per run. Use the same profile
+for `install` and `deploy` on a given machine.
+
+| Profile | When to use it |
+|---|---|
+| `balanced` (default) | The baseline. Omitting the option gives exactly this. |
+| `strict` | Teams that want a prompt before `npm run`, `npm test`, and cloud reads, and no `curl` or `wget` in Claude Code. |
+| `developer` | Teams that let developers add their own Claude Code allow rules. Managed deny and ask rules still apply. |
+
+The full privilege matrix is in [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md).
+Codex is identical in all three profiles.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\deploy.ps1 -DryRun -Force -SkipTools -SkipVSCode -PolicyProfile strict
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\deploy.ps1 -Force -SkipTools -SkipVSCode -PolicyProfile strict
+```
+
+```bash
+sudo bash scripts/unix/deploy.sh --dry-run --force --skip-tools --skip-vscode --policy-profile strict
+sudo bash scripts/unix/deploy.sh --force --skip-tools --skip-vscode --policy-profile strict
+```
+
+- **Invalid value:** any value other than `strict`, `balanced`, or
+  `developer` (case-sensitive) exits 2 before anything is written.
+- **Where it shows:** the engine plan, the `Execution mode` line, and the
+  final `AGENTSHIELD:` lines carry `profile=<name>`.
+- **Record and detection:** the managed layer writes
+  `agentshield-profile.json` beside the Claude managed settings.
+  `Test-AgentShieldManaged.ps1` and `verify-install.py` check the managed
+  settings against that profile; the detector's JSON result includes
+  `profile`. A missing file means `balanced`.
+- **Switching:** rerun with the new profile. The managed files are rewritten
+  with the usual backup. `deploy` logs a move toward fewer controls as
+  `profile change relaxes controls: <old> -> <new>`.
+- **User settings keep stricter rules.** The user-scope merge only adds rules.
+  After moving from `strict` back to `balanced`, the developer's
+  `~/.claude/settings.json` and Antigravity settings keep the stricter entries
+  until they are edited; the managed file always matches the profile.
+- **Scheduled reapply and Intune:** put the same `-PolicyProfile` in the
+  install command and in every scheduled reapply. A reapply without it
+  returns the machine to `balanced`.
+- **Falcon RTR workflows** call `deploy` without a profile, so they apply
+  `balanced`. Changing that is a change to the operator scripts in
+  `integrations/falcon-rtr/`.
+
 ## Automation output modes
 
 All entry points support an output mode: `-OutputMode` in PowerShell and
@@ -222,4 +269,7 @@ python3 tests/verify-install.py --home /home/username --expect-managed
 
 # Verify only a specific target
 python3 tests/verify-install.py --only claude-code
+
+# Verify against a profile instead of the installed marker
+python3 tests/verify-install.py --expect-managed --policy-profile strict
 ```
