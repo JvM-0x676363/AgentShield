@@ -46,6 +46,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\build-package.ps1 `
 | Target selection | `-Only <selectors>` | `--only <selectors>` | Limits AI targets. Values can be comma-separated. `all` is the default. |
 | Managed layer | `-Only managed` | `--only managed` | Applies only machine-managed targets. |
 | MCP template | `-McpTemplate none\|code-quality` | `--mcp-template none\|code-quality` | `none` is the default. `code-quality` registers the local Semgrep MCP for Claude Code, Claude Desktop and Antigravity, and adds `semgrep` to the Codex managed allowlist. Requires the default `all` selection. |
+| Deployment profile | `-PolicyProfile strict\|balanced\|developer` | `--policy-profile strict\|balanced\|developer` | `balanced` is the default and the current baseline. `strict` asks before `npm run`/`npm test` and cloud reads and denies `curl`/`wget`; `developer` lets developers add their own Claude Code allow rules. Any other value exits 2 before any change. See [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md). |
 | Skip scanners | `-SkipTools` | `--skip-tools` | Defers gitleaks and Trivy installation. |
 | Skip VS Code | `-SkipVSCode` | `--skip-vscode` | Defers VS Code extension installation. |
 | Machine output | `-OutputMode Console|Json|Quiet` | `--output-mode Console|Json|Quiet` | `Console` is interactive; `Json` emits events; `Quiet` emits only the final JSON result. |

@@ -46,6 +46,7 @@ deployment risk.
 | `payload_file_by_os` | OS-specific payload file map. |
 | `compose` | `policy/` paths concatenated for Markdown. |
 | `append_if_selected` | `overwrite` only. List of `{"selectors": [...], "fragment": "policy/..."}`. Each fragment whose selectors `--only` names is appended once, after a blank line. Selectors must belong to optional templates, so `all` never adds a fragment. |
+| `profile_patch` | Inline JSON `payload` only. Keyed by `strict` or `developer` (`balanced` is the payload as written). Each holds `remove`/`add` (dotted path to a list, items) and `set` (dotted path to a scalar, value). Applied by both engines before the strategy; an `add` item already present or a `remove` item missing fails the target. See [docs/DEPLOYMENT-PROFILES.md](../docs/DEPLOYMENT-PROFILES.md). |
 | `backup` | Creates `.bak` before modification when applicable. A rerun that would write identical bytes changes nothing, so the backup of a user edit survives. |
 
 ## Strategies

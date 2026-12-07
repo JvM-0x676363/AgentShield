@@ -265,6 +265,45 @@
           "command": "PLACEHOLDER"
         }
       },
+      "profile_patch": {
+        "strict": {
+          "remove": {
+            "permissions.allow": [
+              "Bash(npm run:*)",
+              "Bash(npm test:*)",
+              "Bash(aws sts get-caller-identity:*)",
+              "Bash(aws s3 ls:*)",
+              "Bash(aws ec2 describe-:*)",
+              "Bash(aws logs describe-:*)",
+              "Bash(kubectl config current-context:*)"
+            ],
+            "permissions.ask": [
+              "Bash(curl:*)",
+              "Bash(wget:*)"
+            ]
+          },
+          "add": {
+            "permissions.ask": [
+              "Bash(npm run:*)",
+              "Bash(npm test:*)",
+              "Bash(aws sts get-caller-identity:*)",
+              "Bash(aws s3 ls:*)",
+              "Bash(aws ec2 describe-:*)",
+              "Bash(aws logs describe-:*)",
+              "Bash(kubectl config current-context:*)"
+            ],
+            "permissions.deny": [
+              "Bash(curl:*)",
+              "Bash(wget:*)"
+            ]
+          }
+        },
+        "developer": {
+          "set": {
+            "permissions.allowManagedPermissionRulesOnly": false
+          }
+        }
+      },
       "payload_by_os": {
         "statusLine.command": {
           "windows": "python \"${PROGRAMFILES}/ClaudeCode/statusline-security.py\"",
@@ -273,6 +312,34 @@
         }
       },
       "$notes": []
+    },
+    {
+      "dest": {
+        "windows": "${PROGRAMFILES}/ClaudeCode/agentshield-profile.json",
+        "linux": "/etc/claude-code/agentshield-profile.json",
+        "darwin": "/Library/Application Support/ClaudeCode/agentshield-profile.json"
+      },
+      "format": "json",
+      "strategy": "overwrite",
+      "backup": true,
+      "payload": {
+        "profile": "balanced"
+      },
+      "profile_patch": {
+        "strict": {
+          "set": {
+            "profile": "strict"
+          }
+        },
+        "developer": {
+          "set": {
+            "profile": "developer"
+          }
+        }
+      },
+      "$notes": [
+        "Records the deployment profile applied to this machine. Test-AgentShieldManaged and verify-install read it to know which managed settings to expect; a missing file means balanced."
+      ]
     },
     {
       "dest": {

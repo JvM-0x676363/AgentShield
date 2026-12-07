@@ -77,17 +77,35 @@ $programFiles = [Environment]::GetFolderPath("ProgramFiles")
 Test-CodexRequirements (Join-Path $programData "OpenAI\Codex\requirements.toml")
 Test-Identical "claude_statusline" (Join-Path $Root "statusline\security-status.py") (Join-Path $programFiles "ClaudeCode\statusline-security.py")
 
-$managedSettings = Join-Path $programFiles "ClaudeCode\managed-settings.json"
-$settingsOk = $false
-if (Test-Path -LiteralPath $managedSettings) {
-    try {
-        $settings = Get-Content -LiteralPath $managedSettings -Raw | ConvertFrom-Json
-        $settingsOk = $settings.permissions.disableBypassPermissionsMode -eq "disable" -and
-            $settings.permissions.allowManagedPermissionRulesOnly -eq $true -and
-            $settings.allowManagedHooksOnly -eq $true
-    } catch { $settingsOk = $false }
+# The installer records the deployment profile beside the managed settings.
+# A missing marker means balanced (installs older than the profiles). Only
+# developer turns allowManagedPermissionRulesOnly off; an unknown value fails
+# both checks. Returns the profile it verified against.
+function Test-ClaudeManagedSettings {
+    param([string]$MarkerPath, [string]$SettingsPath)
+    $deployed = "balanced"
+    $profileOk = $true
+    if (Test-Path -LiteralPath $MarkerPath) {
+        try { $deployed = [string]((Get-Content -LiteralPath $MarkerPath -Raw | ConvertFrom-Json).profile) } catch { $deployed = "" }
+        $profileOk = @("strict", "balanced", "developer") -ccontains $deployed
+    }
+    Add-Check "claude_profile_marker" $profileOk
+    $settingsOk = $false
+    if ($profileOk -and (Test-Path -LiteralPath $SettingsPath)) {
+        try {
+            $settings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
+            $settingsOk = $settings.permissions.disableBypassPermissionsMode -eq "disable" -and
+                $settings.permissions.allowManagedPermissionRulesOnly -eq ($deployed -ne "developer") -and
+                $settings.allowManagedHooksOnly -eq $true
+        } catch { $settingsOk = $false }
+    }
+    Add-Check "claude_managed_controls" $settingsOk
+    return $deployed
 }
-Add-Check "claude_managed_controls" $settingsOk
+
+$deployedProfile = Test-ClaudeManagedSettings `
+    -MarkerPath (Join-Path $programFiles "ClaudeCode\agentshield-profile.json") `
+    -SettingsPath (Join-Path $programFiles "ClaudeCode\managed-settings.json")
 
 $managedClaude = Join-Path $programFiles "ClaudeCode\CLAUDE.md"
 $markerOk = $false
@@ -107,7 +125,7 @@ $result = [ordered]@{
     duration_ms = [int][math]::Round(([DateTime]::UtcNow - $started).TotalMilliseconds)
     status = if ($exitCode) { "failed" } else { "success" }
     exit_code = $exitCode; runner = "detect-managed"; scope = "machine"
-    compliant = ($exitCode -eq 0); checks = $checks
+    compliant = ($exitCode -eq 0); profile = $deployedProfile; checks = $checks
 }
 if ($OutputMode -eq "Console") { $checks | Format-Table -AutoSize }
 $result | ConvertTo-Json -Compress -Depth 4

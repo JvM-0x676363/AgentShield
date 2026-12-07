@@ -78,6 +78,12 @@ ignores that file, so register the server once with
 `codex mcp add semgrep -- semgrep mcp`. Without the option, the Codex
 allowlist stays empty and blocks every server.
 
+The default deployment profile, `balanced`, is the baseline described here.
+Pass `-PolicyProfile strict` or `--policy-profile strict` to ask before
+`npm run`, `npm test`, and cloud reads and to deny `curl` and `wget`, or
+`developer` to let developers add their own Claude Code allow rules. See
+[docs/DEPLOYMENT-PROFILES.md](docs/DEPLOYMENT-PROFILES.md).
+
 Windows PowerShell:
 
 ```powershell

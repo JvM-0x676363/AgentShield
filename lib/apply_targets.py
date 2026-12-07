@@ -32,6 +32,8 @@ from rollback_receipt import ensure_private_directory, record_appended_block, re
 
 RECEIPT_DIR = None
 SELECTED = set()  # --only selectors, read by append_if_selected
+PROFILES = ("strict", "balanced", "developer")
+PROFILE = "balanced"  # --policy-profile, read by apply_profile_patch
 
 # --- output ------------------------------------------------------------------
 # No color when stdout is not a TTY (remote runners like RTR/SCCM capture stdout).
@@ -142,6 +144,57 @@ def apply_payload_by_os(spec, home, os_key):
             raise TargetError(
                 f"payload_by_os: '{dotted}' not found in payload")
         no[partes[-1]] = valor
+    return novo
+
+
+def _patch_node(payload, dotted):
+    """Returns (parent dict, last key) for a dotted path inside payload."""
+    parts = dotted.split(".")
+    node = payload
+    for p in parts[:-1]:
+        node = node.get(p) if isinstance(node, dict) else None
+        if not isinstance(node, dict):
+            raise TargetError(f"profile_patch: '{dotted}' not found in payload")
+    if not isinstance(node, dict) or parts[-1] not in node:
+        raise TargetError(f"profile_patch: '{dotted}' not found in payload")
+    return node, parts[-1]
+
+
+def apply_profile_patch(spec, profile):
+    """Applies spec['profile_patch'][profile] to the JSON payload.
+
+    remove and add act on lists, set on scalars. The patch fails closed: an
+    add item already present or a remove item missing is an error, so a
+    stale patch cannot pass silently. balanced is the payload as written.
+    """
+    patch = (spec.get("profile_patch") or {}).get(profile)
+    if not patch:
+        return spec
+    novo = copy.deepcopy(spec)
+    payload = novo.get("payload")
+    if not isinstance(payload, dict):
+        raise TargetError("profile_patch requires a 'payload' object")
+    for dotted, items in (patch.get("remove") or {}).items():
+        node, key = _patch_node(payload, dotted)
+        if not isinstance(node[key], list):
+            raise TargetError(f"profile_patch: '{dotted}' is not a list")
+        for item in items:
+            if item not in node[key]:
+                raise TargetError(f"profile_patch remove: '{item}' not in '{dotted}'")
+        node[key] = [x for x in node[key] if x not in items]
+    for dotted, items in (patch.get("add") or {}).items():
+        node, key = _patch_node(payload, dotted)
+        if not isinstance(node[key], list):
+            raise TargetError(f"profile_patch: '{dotted}' is not a list")
+        for item in items:
+            if item in node[key]:
+                raise TargetError(f"profile_patch add: '{item}' already in '{dotted}'")
+        node[key] = node[key] + list(items)
+    for dotted, value in (patch.get("set") or {}).items():
+        node, key = _patch_node(payload, dotted)
+        if isinstance(node[key], (list, dict)):
+            raise TargetError(f"profile_patch set: '{dotted}' is not a scalar")
+        node[key] = value
     return novo
 
 
@@ -675,6 +728,7 @@ def apply_target(target, root, home, os_key, dry_run):
             fail += 1
             continue
         try:
+            spec = apply_profile_patch(spec, PROFILE)
             result = fn(spec, dst, root, dry_run)
             if dry_run:
                 result = dry_run_result(result)
@@ -790,7 +844,11 @@ def main():
                     help="lists available targets and selectors, then exits")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--receipt-dir", help="private directory for per-write rollback receipts")
+    ap.add_argument("--policy-profile", choices=PROFILES, default="balanced",
+                    help="deployment profile: strict | balanced | developer. Default: balanced")
     args = ap.parse_args()
+    global PROFILE
+    PROFILE = args.policy_profile
     RECEIPT_DIR = os.path.abspath(args.receipt_dir) if args.receipt_dir and not args.dry_run else None
 
     root = os.path.abspath(args.root)
@@ -822,7 +880,7 @@ def main():
         warn("DRY-RUN: nothing will be written")
     sel_desc = "all" if "all" in only else ",".join(sorted(only))
     print(f"{_C}OS: {args.os_key} | scope: {','.join(scopes)} | "
-          f"only: {sel_desc} | targets: {len(selected)}{_N}")
+          f"only: {sel_desc} | profile: {PROFILE} | targets: {len(selected)}{_N}")
     if len(selected) < len([t for t in all_targets if t["scope"] in scopes]):
         omitted = sorted(t["id"] for t in all_targets
                          if t["scope"] in scopes and t not in selected)

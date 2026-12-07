@@ -1,9 +1,11 @@
-# Deployment profiles: design
+# Deployment profiles
 
-Status: **design only**. None of this is implemented yet. It defines the
-privilege differences that backlog item 3 in
-[decisions-and-pending-work.md](decisions-and-pending-work.md) requires
-before any profile ships.
+Status: **implemented in the installers, engines, detectors, and
+validator.** Runtime evidence on real clients is still pending (see
+"Runtime evidence" below). This document defines the privilege differences
+that backlog item 3 in
+[decisions-and-pending-work.md](decisions-and-pending-work.md) required
+before any profile shipped.
 
 ## Profiles
 
@@ -13,8 +15,10 @@ before any profile ships.
 | `strict` | Fewer commands run without a prompt, and the network egress path is closed. |
 | `developer` | The same lists as `balanced`, but developers may add their own allow rules in Claude Code. |
 
-Selection is a single value per run: `-Profile` in the PowerShell entry
-points and `--profile` in the shell and Python entry points.
+Selection is a single value per run: `-PolicyProfile` in the PowerShell
+entry points and `--policy-profile` in the shell and Python entry points.
+The PowerShell name is not `-Profile` because `$PROFILE` is an automatic
+variable.
 
 - **No value:** `balanced` is used. A fleet that never passes the argument
   gets exactly what it has today.
@@ -96,7 +100,10 @@ VS Code settings do not vary by profile. Optional templates (`McpTemplate`
 and, later, `PluginTemplate`) are chosen separately and apply on top of any
 profile. A template cannot weaken the profile's deny or ask lists.
 
-## Invariants the validator will enforce
+## Invariants the validator enforces
+
+Section 5e of `tests/validate-config.py` computes every profile with the
+engine's own `apply_profile_patch` and checks:
 
 1. **Ordering.** For each target and tool:
    - `deny(strict) ⊇ deny(balanced) = deny(developer)`;
@@ -104,83 +111,78 @@ profile. A template cannot weaken the profile's deny or ask lists.
      from `ask` to `deny` but never leaves both lists;
    - `allow(strict) ⊆ allow(balanced) = allow(developer)`.
 2. **Managed superset, per profile.** Within each profile, the managed deny
-   and ask lists stay a superset of the user-scope lists. This is the existing
-   invariant, now checked three times.
-3. **Developer changes one key.** The `developer` managed settings differ
-   from `balanced` only in `allowManagedPermissionRulesOnly`.
-   `disableBypassPermissionsMode` and `allowManagedHooksOnly` are identical
-   in all three profiles.
-4. **Codex is profile-independent.** Codex payloads have no profile
-   overrides.
-5. **Each override is checked against a broken case.** Following
-   `.claude/rules/agent-shield-repo.md`, each new check is shown to `[FAIL]`
-   when its defect is reintroduced.
+   and ask lists stay a superset of the user-scope lists.
+3. **Developer changes one key.** The `developer` payload differs from
+   `balanced` only in `allowManagedPermissionRulesOnly`, which is `true` in
+   `strict` and `balanced`. `disableBypassPermissionsMode` and
+   `allowManagedHooksOnly` are identical in all three profiles.
+4. **Codex is profile-independent.** Codex manifests have no
+   `profile_patch`.
+5. **Marker.** `claude-managed` writes the only profile marker, and its
+   payload names the applied profile.
+6. **Entry points.** `install` and `deploy`, on both platforms, pass the
+   profile to every engine call that writes, and reject an unknown value
+   with exit code 2 before any work.
 
-## Implementation outline
+Each of these checks was shown to `[FAIL]` when its defect was reintroduced.
 
-- **Manifest.** A new optional field `profile_patch`, read by both engines,
-  is applied to a JSON payload before the strategy runs:
+## Implementation
 
-  ```json
-  "profile_patch": {
-    "strict": {
-      "remove": { "permissions.allow": ["Bash(npm run:*)"] },
-      "add":    { "permissions.ask":   ["Bash(npm run:*)"] }
-    },
-    "developer": {
-      "set": { "permissions.allowManagedPermissionRulesOnly": false }
-    }
-  }
-  ```
-
-  - **Operations:** `remove` and `add` act on lists. `set` acts on scalars.
-  - **Fail-closed checks:** the run fails if an `add` item is already
-    present, or a `remove` item is missing, so a stale patch cannot pass
+- **Manifest field `profile_patch`.** It is keyed by `strict` or
+  `developer`; `balanced` is the payload as written and carries no patch.
+  Both engines apply it to a JSON payload before the strategy runs:
+  - `remove` and `add` act on lists; `set` acts on scalars.
+  - The patch fails closed: an `add` item already present, or a `remove`
+    item that is missing, fails the target, so a stale patch cannot pass
     silently.
-  - **Unknown names:** a profile name not in the fixed set fails the
-    validator.
-- **Engines.** The patch logic goes in both `lib/apply_targets.py` and
-  `lib/ApplyTargets.ps1`. `tests/parity-behavior.py` gets one scenario per
-  profile and compares the bytes written.
+  - `tests/parity-behavior.py` runs every profile on both engines and
+    compares the bytes written, including the failure cases.
+- **User scope keeps rules it already has.** `merge-permission-lists` adds
+  rules and never removes them. On an existing `~/.claude/settings.json`,
+  `strict` therefore leaves `npm run` in `allow` while adding it to `ask`.
+  Evaluation order (deny, then ask, then allow) makes the stricter entry win.
+  For the same reason, moving a profile from `strict` back to `balanced`
+  leaves the user file stricter until someone edits it. The managed file is
+  overwritten, so it always matches the profile exactly.
 - **Entry points.** `install.*` and `deploy.*` accept the profile and pass
-  it to the engine. The value goes in the `AGENTSHIELD:` result line and in
-  the plan printed by `-DryRun`/`--dry-run`. Backups and idempotent rewrites
-  work exactly as they do today.
-- **Detection.** The installer writes the applied profile to a marker file
-  next to the managed settings:
-  - Windows: `C:\Program Files\ClaudeCode\agentshield-profile`
-  - Linux: `/etc/claude-code/agentshield-profile`
-  - macOS: `/Library/Application Support/ClaudeCode/agentshield-profile`
+  it to the engine. The value appears in the engine plan, the
+  `Execution mode` line, and the `AGENTSHIELD:` result lines, as
+  `profile=<name>`.
+- **Detection.** `claude-managed` writes `agentshield-profile.json` next to
+  the managed settings:
+  - Windows: `C:\Program Files\ClaudeCode\agentshield-profile.json`
+  - Linux: `/etc/claude-code/agentshield-profile.json`
+  - macOS: `/Library/Application Support/ClaudeCode/agentshield-profile.json`
 
-  `Test-AgentShieldManaged.*` and `tests/verify-install.py --expect-managed`
-  read the marker and compare the managed settings with that profile. A
-  missing marker means `balanced`; an unknown value fails detection. A local
-  administrator can edit the marker, just as they can edit the managed
-  settings. Both are corrected by the scheduled reapply.
+  `Test-AgentShieldManaged.ps1` and `verify-install.py` read it and expect
+  the settings of that profile. A missing marker means `balanced`; an unknown
+  value fails detection. `verify-install.py --policy-profile` overrides the
+  marker.
 - **Switching profiles.** Running again with another profile rewrites the
-  same files. The overwrite and merge strategies already keep the
-  previous-content backup. Moving from `strict` to `balanced` relaxes
-  controls, so the deploy log records it as a weakening, with the old and
-  new profile names.
+  managed files, with the usual backup. `deploy` logs a move toward fewer
+  controls as a weakening, naming the old and the new profile.
 
-## Tests before shipping
+## Local administrators
 
-- Validator: the invariants above, plus schema checks for `profile_patch`.
-- Parity: each profile on each engine, with byte comparison.
-- Dry runs: `install.ps1 -Profile strict -DryRun` and the Unix equivalent
-  show the changed lists.
-- **Runtime evidence, recorded with the client version:**
-  - **Claude Code, `developer`:** a user `allow` rule stops the prompt for an
-    unmatched command but not for a managed `ask` command.
-  - **Claude Code, `strict`:** `curl` is refused, and `npm run` prompts.
-  - **Antigravity, `strict`:** `npm run` prompts.
+`developer` is allowed on any host, including one where the developer is a
+local administrator. AgentShield is open source and serves both individual
+developers, who administer their own machine, and companies. On an
+administrator's machine, the managed files are editable anyway, so refusing
+`developer` there would protect nothing. Companies that need the lock keep
+`strict` or `balanced` and keep developers out of the local administrators
+group.
 
-## Open questions
+## Runtime evidence
 
-- **Developer on shared machines.** Should `developer` be refused on hosts
-  where the developer is a local administrator? There, the lock is the only
-  thing that stops self-granted rules, and dropping it removes the last
-  difference between managed and self-service configuration.
-- **Per-user profiles.** The managed layer is machine-wide, so one profile
-  per machine is the only consistent model. Per-user profiles would need a
-  managed layer per user, and none of the supported clients has one.
+Still to record, with the client version:
+
+- **Claude Code, `developer`:** a user `allow` rule stops the prompt for an
+  unmatched command but not for a managed `ask` command.
+- **Claude Code, `strict`:** `curl` is refused, and `npm run` prompts.
+- **Antigravity, `strict`:** `npm run` prompts.
+
+## Per-user profiles
+
+The managed layer is machine-wide, so one profile per machine is the only
+consistent model. Per-user profiles would need a managed layer per user, and
+none of the supported clients has one.

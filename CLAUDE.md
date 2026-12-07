@@ -45,7 +45,7 @@ node --test tests/hooks/secret-write-guard.test.cjs        # likewise for the ot
 powershell -NoProfile -File tests/hooks/runtime-preflight-windows.test.ps1
 python tests/rollback-created-file.py                      # Unix/WSL rollback receipts
 powershell -NoProfile -File tests/rollback-windows.ps1     # Windows rollback; uses tmp/
-powershell -NoProfile -File tests/detector-codex-requirements.ps1  # detector accepts the Codex template fragment
+powershell -NoProfile -File tests/detector-codex-requirements.ps1  # detector: Codex template fragment and profile marker
 python tests/mcp-template-selection.py
 python tests/scanner-staged-iac.py                         # staged Trivy scope; needs git + trivy
 cd hooks/claude/native && go test ./...                    # native hook prototype

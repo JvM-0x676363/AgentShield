@@ -290,6 +290,40 @@
             "Bash(git ls-files:*)"
           ]
         }
+      },
+      "profile_patch": {
+        "strict": {
+          "remove": {
+            "permissions.allow": [
+              "Bash(npm run:*)",
+              "Bash(npm test:*)",
+              "Bash(aws sts get-caller-identity:*)",
+              "Bash(aws s3 ls:*)",
+              "Bash(aws ec2 describe-:*)",
+              "Bash(aws logs describe-:*)",
+              "Bash(kubectl config current-context:*)"
+            ],
+            "permissions.ask": [
+              "Bash(curl:*)",
+              "Bash(wget:*)"
+            ]
+          },
+          "add": {
+            "permissions.ask": [
+              "Bash(npm run:*)",
+              "Bash(npm test:*)",
+              "Bash(aws sts get-caller-identity:*)",
+              "Bash(aws s3 ls:*)",
+              "Bash(aws ec2 describe-:*)",
+              "Bash(aws logs describe-:*)",
+              "Bash(kubectl config current-context:*)"
+            ],
+            "permissions.deny": [
+              "Bash(curl:*)",
+              "Bash(wget:*)"
+            ]
+          }
+        }
       }
     }
   ],

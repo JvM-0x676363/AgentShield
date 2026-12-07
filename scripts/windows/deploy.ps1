@@ -13,12 +13,21 @@ param(
     [string[]]$Only = @("all"),
     [ValidateSet("none", "code-quality")]
     [string]$McpTemplate = "none",
+    [string]$PolicyProfile = "balanced",  # strict | balanced | developer
     [switch]$ListTargets,
     [string]$ExperimentalReceiptDir,
     [string]$LogPath = (Join-Path $env:SystemRoot "Temp\agent-shield-deploy.log"),
     [ValidateSet("Console", "Json", "Quiet")]
     [string]$OutputMode = "Console"
 )
+
+# Deployment profile. Checked here, before anything is written, so an invalid
+# value exits 2 like an invalid selector. Not named -Profile: $PROFILE is an
+# automatic variable.
+if (@("strict", "balanced", "developer") -cnotcontains $PolicyProfile) {
+    Write-Host "[ERROR] -PolicyProfile must be strict, balanced, or developer" -ForegroundColor Red
+    exit 2
+}
 
 if ($McpTemplate -ne "none") {
     if ($Only.Count -ne 1 -or $Only[0] -ne "all") { throw "-McpTemplate requires the default -Only all selection." }
@@ -147,7 +156,7 @@ try {
 
 if ($DryRun) { Info "Dry-run mode -- no changes will be made`n" }
 Write-Host "`n=== AgentShield | fleet deployment ===" -ForegroundColor Cyan
-Info "Execution mode: $(if ($DryRun) { 'dry-run' } else { 'apply' }); runner=deploy; selected=$($Only -join ',')"
+Info "Execution mode: $(if ($DryRun) { 'dry-run' } else { 'apply' }); runner=deploy; selected=$($Only -join ','); profile=$PolicyProfile"
 Info "Run ID: $script:RunId"
 Write-AgentShieldEvent -Event "start"
 
@@ -333,14 +342,27 @@ $applyScript = Join-Path $ScriptDir "lib\ApplyTargets.ps1"
 # the run: without this, a typo in -Only caused the script to iterate tools and hooks
 # only to exit with 1 at the end, giving the false impression that something was applied.
 # The engine already validates and returns 2; here we just don't swallow that code.
-& $applyScript -Root $ScriptDir -Scope machine -Only $Only -DryRun *>$null
+& $applyScript -Root $ScriptDir -Scope machine -Only $Only -PolicyProfile $PolicyProfile -DryRun *>$null
 if ($LASTEXITCODE -eq 2) {
     # Re-run without silencing so operator can see valid vocabulary.
     & $applyScript -Root $ScriptDir -Scope machine -Only $Only -DryRun | Out-Null
     exit 2
 }
 
-$machineArgs = @{ Root = $ScriptDir; Scope = "machine"; Only = $Only }
+# A profile change toward fewer controls is logged as a weakening, with both
+# names, so a fleet rollback to a laxer profile is visible in the deploy log.
+$profileMarker = Join-Path ([Environment]::GetFolderPath("ProgramFiles")) "ClaudeCode\agentshield-profile.json"
+$profileRank = @{ "developer" = 0; "balanced" = 1; "strict" = 2 }
+if (Test-Path -LiteralPath $profileMarker) {
+    $previousProfile = $null
+    try { $previousProfile = [string]((Get-Content -LiteralPath $profileMarker -Raw | ConvertFrom-Json).profile) } catch { $previousProfile = $null }
+    if ($previousProfile -and $profileRank.ContainsKey($previousProfile) -and
+        $profileRank[$PolicyProfile] -lt $profileRank[$previousProfile]) {
+        Warn "profile change relaxes controls: $previousProfile -> $PolicyProfile"
+    }
+}
+
+$machineArgs = @{ Root = $ScriptDir; Scope = "machine"; Only = $Only; PolicyProfile = $PolicyProfile }
 if ($DryRun) { $machineArgs["DryRun"] = $true }
 if ($ExperimentalReceiptDir -and -not $DryRun) { $machineArgs['ReceiptDir'] = $ExperimentalReceiptDir }
 
@@ -454,7 +476,7 @@ foreach ($user in $targetUsers) {
         # -TargetHome is intentionally explicit: under SYSTEM the process $env:USERPROFILE
         # points to systemprofile, and configs would go to a profile no dev uses.
         $userApplyArgs = @{ Root = $ScriptDir; Scope = "user"
-                            TargetHome = $user.Profile; Only = $Only }
+                            TargetHome = $user.Profile; Only = $Only; PolicyProfile = $PolicyProfile }
         if ($DryRun) { $userApplyArgs["DryRun"] = $true }
         if ($ExperimentalReceiptDir -and -not $DryRun) { $userApplyArgs['ReceiptDir'] = $ExperimentalReceiptDir }
 
@@ -721,7 +743,7 @@ Write-Host ""
 
 # machine= indicates whether the enforcement layer succeeded: an "ok=N fail=0" alone
 # would misrepresent this in a mass rollout.
-Write-Host "AGENTSHIELD: DONE ok=$($results.Success.Count) fail=$($results.Failed.Count) machine=$machineOk only=$($Only -join ',') dry=$([int]$DryRun.IsPresent)" -ForegroundColor Cyan
+Write-Host "AGENTSHIELD: DONE ok=$($results.Success.Count) fail=$($results.Failed.Count) machine=$machineOk only=$($Only -join ',') dry=$([int]$DryRun.IsPresent) profile=$PolicyProfile" -ForegroundColor Cyan
 Write-Host "Full log: $LogPath" -ForegroundColor DarkGray
 if ($script:TranscriptOn) { Stop-Transcript | Out-Null }
 
@@ -731,7 +753,7 @@ if ($results.Failed.Count -gt 0 -or $machineOk -eq 0) {
 } else {
     $resultStatus = "success"
 }
-Write-Host "AGENTSHIELD: RESULT status=$resultStatus runner=deploy scope=fleet managed=$machineOk dry_run=$([int]$DryRun.IsPresent) selected=$($Only -join ',')" -ForegroundColor Cyan
+Write-Host "AGENTSHIELD: RESULT status=$resultStatus runner=deploy scope=fleet managed=$machineOk dry_run=$([int]$DryRun.IsPresent) selected=$($Only -join ',') profile=$PolicyProfile" -ForegroundColor Cyan
 if ($OutputMode -ne "Console") {
     [ordered]@{
         schema_version = 1

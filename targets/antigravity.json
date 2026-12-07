@@ -155,6 +155,22 @@
             "command(git blame)"
           ]
         }
+      },
+      "profile_patch": {
+        "strict": {
+          "remove": {
+            "permissions.allow": [
+              "command(npm run)",
+              "command(npm test)"
+            ]
+          },
+          "add": {
+            "permissions.ask": [
+              "command(npm run)",
+              "command(npm test)"
+            ]
+          }
+        }
       }
     },
     {

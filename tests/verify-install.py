@@ -46,8 +46,8 @@ sys.path.insert(0, os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 try:
     from apply_targets import (  # noqa: E402
-        SELECTED, TargetError, append_selected_fragments, apply_payload_by_os,
-        current_os, dump_json, expand, filter_by_selector, load_all_targets,
+        PROFILES, SELECTED, TargetError, append_selected_fragments,
+        apply_payload_by_os, apply_profile_patch, current_os, dump_json, expand, filter_by_selector, load_all_targets,
         read_text,
     )
 except ImportError as exc:  # pragma: no cover
@@ -55,6 +55,7 @@ except ImportError as exc:  # pragma: no cover
     sys.exit(2)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROFILE = "balanced"
 
 _TTY = sys.stdout.isatty()
 _G, _Y, _R, _C, _D, _N = (
@@ -244,6 +245,39 @@ VERIFIERS = {
 
 # --------------------------------------------------------------------- layers
 
+PROFILE_MARKER = "agentshield-profile.json"
+
+
+def resolve_profile(all_targets, home, os_key, requested):
+    """Returns the profile to verify against.
+
+    An explicit --policy-profile wins. Otherwise the marker the installer
+    writes beside the managed settings decides; no marker means balanced, and
+    an unknown value fails rather than guessing.
+    """
+    if requested != "auto":
+        return requested
+    for target in all_targets:
+        for spec in target["files"]:
+            dest = spec.get("dest", {}).get(os_key, "")
+            if not dest.endswith("/" + PROFILE_MARKER):
+                continue
+            try:
+                path = expand(dest, home, os_key)
+            except TargetError:
+                return "balanced"
+            if not os.path.isfile(path):
+                return "balanced"
+            data, err = read_json_file(path)
+            value = data.get("profile") if isinstance(data, dict) else None
+            if value in PROFILES:
+                return value
+            chk(False, "%s: known profile" % PROFILE_MARKER,
+                err or "unknown value %r -- re-run installer" % (value,))
+            return "balanced"
+    return "balanced"
+
+
 def verify_target(target, home, os_key, require_admin):
     specs = [f for f in target["files"] if os_key in f["dest"]]
     if not specs:
@@ -278,6 +312,11 @@ def verify_target(target, home, os_key, require_admin):
         except TargetError as exc:
             chk(False, "  payload_by_os not applied", str(exc))
             continue
+        try:
+            spec = apply_profile_patch(spec, PROFILE)
+        except TargetError as exc:
+            chk(False, "  profile_patch not applied", str(exc))
+            continue
 
         name = os.path.basename(dst)
 
@@ -294,6 +333,11 @@ def verify_target(target, home, os_key, require_admin):
             continue
 
         exists = os.path.isfile(dst)
+        if not exists and name == PROFILE_MARKER:
+            chk(False, "%s: absent" % name,
+                "verified as balanced; written by the next install or deploy",
+                warn_only=True)
+            continue
         if not exists:
             if target["scope"] == "machine" and not require_admin:
                 chk(False, "%s: absent" % name,
@@ -368,7 +412,7 @@ def verify_scanners():
 # ----------------------------------------------------------------------- main
 
 def main():
-    global QUIET, OUTPUT_MODE, RUN_ID, STARTED_AT_UTC, STARTED_MONOTONIC
+    global QUIET, OUTPUT_MODE, RUN_ID, STARTED_AT_UTC, STARTED_MONOTONIC, PROFILE
     ap = argparse.ArgumentParser(
         description="Verifies disk installation against target manifests.")
     ap.add_argument("--root", default=ROOT)
@@ -381,6 +425,8 @@ def main():
                     help="treats missing admin layer as FAILURE")
     ap.add_argument("--machine-detector", action="store_true",
                     help="verify only managed controls and emit detector-compatible output")
+    ap.add_argument("--policy-profile", choices=("auto",) + PROFILES, default="auto",
+                    help="profile to verify against; auto reads the installed marker")
     ap.add_argument("--skip-git", action="store_true")
     ap.add_argument("--quiet", action="store_true",
                     help="legacy console mode: show failures and summary only")
@@ -402,16 +448,17 @@ def main():
     root = os.path.abspath(args.root)
     home = os.path.abspath(os.path.expanduser(args.home or "~"))
 
-    targets = load_all_targets(root)
+    all_targets = load_all_targets(root)
     only = {x.strip() for x in args.only.split(",") if x.strip()}
     SELECTED.update(only)
-    targets = filter_by_selector(targets, only)
+    targets = filter_by_selector(all_targets, only)
+    PROFILE = resolve_profile(all_targets, home, args.os_key, args.policy_profile)
 
     emit_event("start")
     if OUTPUT_MODE == "Console" and not QUIET:
         print("=" * 78)
-        print("POST-INSTALLATION VERIFICATION | OS: %s | only: %s"
-              % (args.os_key, args.only))
+        print("POST-INSTALLATION VERIFICATION | OS: %s | only: %s | profile: %s"
+              % (args.os_key, args.only, PROFILE))
         print("HOME: %s" % home)
         print("=" * 78)
 
@@ -445,6 +492,7 @@ def main():
             "runner": "detect-managed" if args.machine_detector else "verify-install",
             "scope": "machine" if args.machine_detector else "endpoint",
             "selected": sorted(only),
+            "profile": PROFILE,
             "expect_managed": args.expect_managed,
             "counts": {"ok": _counts["OK"], "warn": _counts["WARN"],
                        "failed": _counts["FAIL"]},

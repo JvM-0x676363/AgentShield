@@ -14,6 +14,7 @@ param(
     [string[]] $Only = @("all"),
     [ValidateSet("none", "code-quality")]
     [string]$McpTemplate = "none",
+    [string]   $PolicyProfile = "balanced",
     [switch]   $ListTargets,
     [switch]   $SkipTools,
     [switch]   $SkipVSCode,
@@ -21,6 +22,14 @@ param(
     [ValidateSet("Console", "Json", "Quiet")]
     [string]   $OutputMode = "Console"
 )
+
+# Deployment profile. Checked here, before anything is written, so an invalid
+# value exits 2 like an invalid selector. Not named -Profile: $PROFILE is an
+# automatic variable.
+if (@("strict", "balanced", "developer") -cnotcontains $PolicyProfile) {
+    Write-Host "[ERROR] -PolicyProfile must be strict, balanced, or developer" -ForegroundColor Red
+    exit 2
+}
 
 if ($McpTemplate -ne "none") {
     if ($Only.Count -ne 1 -or $Only[0] -ne "all") { throw "-McpTemplate requires the default -Only all selection." }
@@ -121,7 +130,7 @@ function Write-ShellScript {
 
 if ($DryRun) { Info "Dry-run mode -- no modifications will be made`n" }
 Write-Host "`n=== AgentShield | workstation install ===" -ForegroundColor Cyan
-Info "Execution mode: $(if ($DryRun) { 'dry-run' } else { 'apply' }); runner=install; scope=user; selected=$($Only -join ',')"
+Info "Execution mode: $(if ($DryRun) { 'dry-run' } else { 'apply' }); runner=install; scope=user; selected=$($Only -join ','); profile=$PolicyProfile"
 Info "Run ID: $script:RunId"
 Write-AgentShieldEvent -Event "start"
 
@@ -157,7 +166,7 @@ if ($ExperimentalReceiptDir -and -not $DryRun) {
 }
 
 # Validate selectors prior to making any changes
-& $applyScript -Root $ScriptDir -Scope machine -Only $Only -DryRun *>$null
+& $applyScript -Root $ScriptDir -Scope machine -Only $Only -PolicyProfile $PolicyProfile -DryRun *>$null
 if ($LASTEXITCODE -eq 2) {
     & $applyScript -Root $ScriptDir -Scope machine -Only $Only -DryRun | Out-Null
     exit 2
@@ -190,7 +199,7 @@ if (-not $machineSelected) {
         Warn "DRY-RUN without Administrator: the plan below represents what WOULD BE written."
         Warn "  In an actual run, this phase would be SKIPPED until run as Administrator."
     }
-    $machineArgs = @{ Root = $ScriptDir; Scope = "machine"; Only = $Only }
+    $machineArgs = @{ Root = $ScriptDir; Scope = "machine"; Only = $Only; PolicyProfile = $PolicyProfile }
     if ($DryRun) { $machineArgs["DryRun"] = $true }
     if ($ExperimentalReceiptDir -and -not $DryRun) { $machineArgs['ReceiptDir'] = $ExperimentalReceiptDir }
     Invoke-AgentShieldEngine -Arguments $machineArgs
@@ -212,7 +221,7 @@ Sep
 Write-AgentShieldEvent -Event "phase" -Phase "user_configuration"
 Write-Host "`n[AI Configuration - User Scope]" -ForegroundColor Cyan
 
-$applyArgs = @{ Root = $ScriptDir; Scope = "user"; TargetHome = $env:USERPROFILE; Only = $Only }
+$applyArgs = @{ Root = $ScriptDir; Scope = "user"; TargetHome = $env:USERPROFILE; Only = $Only; PolicyProfile = $PolicyProfile }
 if ($DryRun) { $applyArgs["DryRun"] = $true }
 if ($ExperimentalReceiptDir -and -not $DryRun) { $applyArgs['ReceiptDir'] = $ExperimentalReceiptDir }
 
@@ -464,9 +473,9 @@ if ($failedTargets -eq 1) {
     Err "  Review [ERROR] lines above before considering the machine ready."
 }
 
-Write-Host "AGENTSHIELD: INSTALL DONE failed=$failedTargets admin=$([int]$AdminApplied) only=$($Only -join ',') dry=$([int]$DryRun.IsPresent)"
+Write-Host "AGENTSHIELD: INSTALL DONE failed=$failedTargets admin=$([int]$AdminApplied) only=$($Only -join ',') dry=$([int]$DryRun.IsPresent) profile=$PolicyProfile"
 if ($failedTargets -eq 1) { $resultStatus = "failed" } else { $resultStatus = "success" }
-Write-Host "AGENTSHIELD: RESULT status=$resultStatus runner=install scope=user managed=$([int]$AdminApplied) dry_run=$([int]$DryRun.IsPresent) selected=$($Only -join ',')" -ForegroundColor Cyan
+Write-Host "AGENTSHIELD: RESULT status=$resultStatus runner=install scope=user managed=$([int]$AdminApplied) dry_run=$([int]$DryRun.IsPresent) selected=$($Only -join ',') profile=$PolicyProfile" -ForegroundColor Cyan
 if ($OutputMode -ne "Console") {
     [ordered]@{
         schema_version = 1
