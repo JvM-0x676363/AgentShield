@@ -1943,6 +1943,27 @@ for _nome, _txt, _marcador, _esperado in _passes:
     check(_esperado in _janela,
           "%s: user pass does not treat rc=3 as failure" % _nome)
 
+# A Write-Host override that tests $script:OutputMode reads that variable in the
+# CALLER's script scope. Called from lib\ApplyTargets.ps1 it was $null, so the
+# engine's whole plan vanished from Console output, dry-run included. The
+# override may exist only inside the non-Console branch, and its body must not
+# depend on a script-scoped variable.
+for _nome, _txt in (("install.ps1", ps1), ("deploy.ps1", read("deploy.ps1"))):
+    _linhas = _txt.splitlines()
+    _defs = [i for i, l in enumerate(_linhas) if l.strip().startswith("function Write-Host")]
+    check(len(_defs) == 1, "%s: exactly one Write-Host override" % _nome, len(_defs))
+    for _i in _defs:
+        _antes = [l.strip() for l in _linhas[:_i] if l.strip()][-1:]
+        check(_antes == ['if ($OutputMode -ne "Console") {'],
+              "%s: Write-Host override defined only for non-Console modes" % _nome, _antes)
+        _corpo = []
+        for _l in _linhas[_i + 1:]:
+            if _l.strip() == "}" and len(_l) - len(_l.lstrip()) <= len(_linhas[_i]) - len(_linhas[_i].lstrip()):
+                break
+            _corpo.append(_l)
+        check(not any("$script:" in _l for _l in _corpo),
+              "%s: Write-Host override does not read a script-scoped variable" % _nome)
+
 # --- 3) summary derived from "applied" rather than "am admin" ---------------
 # Being admin does not apply anything by itself, and '-Only claude-code' has no
 # machine targets. The summary used to claim "Applied" when the step had been skipped.
