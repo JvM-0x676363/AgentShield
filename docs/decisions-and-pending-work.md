@@ -163,11 +163,20 @@ These were written in a local working tree that was never merged. A review on
 7 December 2026 confirmed that `main` does not contain them. Each needs its own
 pull request.
 
-8. **Dependency-audit allowlist across vendors.** `main` allows `npm audit`
-   for Claude Code only. The draft also allowed `pnpm`, `yarn`, and `bun`
-   audits without automatic remediation, added the equivalent Antigravity
-   entries, and put `pnpm install`/`add`/`update`/`exec` in ask. This changes
-   permissions, so the managed lists must stay a superset of the user lists.
+8. **Dependency-audit allowlist across vendors: decided, narrower than the
+   draft.** The `allow_dependency_audits` intent in `policy/policy.json` allows
+   `npm audit` and asks for `npm audit fix` in Claude Code (user and managed)
+   and Antigravity; `validate-config.py` enforces both. The rest of the draft
+   was rejected:
+   - `pnpm`, `yarn`, and `bun` stay under a whole-tool ask. The draft replaced
+     it with a subcommand list, which would stop prompting for `publish`,
+     `remove`, and other mutating subcommands in auto mode, and an allow rule
+     under the whole-tool ask would be dead. Flags such as `pnpm audit --fix`
+     can also appear anywhere in the command, which prefix rules cannot catch.
+   - Codex gets no allow rule: `requirements.toml` accepts only `prompt` and
+     `forbidden`, and the audit needs network that the managed sandbox closes.
+   - `pip install` stays forbidden in Codex; the draft had relaxed it to
+     prompt.
 9. **NIST/OWASP reference headers** in `policy/core-runtime.md`,
    `policy/policy.json`, and the Codex TOML files, following the pattern under
    "Normative references in files". `core-runtime.md` must stay under the

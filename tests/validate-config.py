@@ -654,6 +654,39 @@ for mid in ("claude-code", "claude-managed"):
         for tool in intents["allow_scanners"]["commands"]:
             check(tool in txt, "  %s: allows scanner '%s'" % (mid, tool))
 
+# Dependency audits: the read-only form is allowed and its remediation form asks.
+# pnpm/yarn/bun keep a whole-tool ask: narrowing it to subcommands would stop
+# prompting for publish/remove in auto mode, and an allow under it is dead anyway.
+_audits = intents["allow_dependency_audits"]
+for mid in ("claude-code", "claude-managed", "antigravity"):
+    if mid not in manifests:
+        continue
+    _perm = next((entry for entry in
+                  (spec.get("payload", {}).get("permissions", {})
+                   for spec in manifests[mid].get("files", []))
+                  if isinstance(entry, dict) and "allow" in entry), {})
+    if mid == "antigravity":
+        _rule = lambda c: "command(%s)" % c
+    else:
+        _rule = lambda c: "Bash(%s:*)" % c
+    for _cmd in _audits["commands"]:
+        check(_rule(_cmd) in _perm.get("allow", []),
+              "  %s: allows dependency audit '%s'" % (mid, _cmd))
+    for _cmd in _audits["confirm"]:
+        check(_rule(_cmd) in _perm.get("ask", [])
+              and _rule(_cmd) not in _perm.get("allow", []),
+              "  %s: asks before remediation '%s'" % (mid, _cmd))
+    for _tool in ("pnpm", "yarn", "bun"):
+        _whole = "command(%s)" % _tool if mid == "antigravity" else "Bash(%s:*)" % _tool
+        _allowed = [r for r in _perm.get("allow", []) if _tool in r]
+        check(_whole in _perm.get("ask", []) and not _allowed,
+              "  %s: %s stays under a whole-tool ask" % (mid, _tool), _allowed or "")
+# Section 2 checks the Windows file's decisions with a TOML parser; this also
+# covers the Unix file, which is where an audit allow would most likely land.
+for _rel in ("policy/codex-requirements.toml", "policy/codex-requirements-unix.toml"):
+    check(not re.search(r'decision\s*=\s*"allow"', read(_rel)),
+          "  %s distributes no allow decision" % _rel)
+
 # Permission bypass lockout: closes --dangerously-skip-permissions.
 if "claude-managed" in manifests:
     txt = manifest_text("claude-managed")
