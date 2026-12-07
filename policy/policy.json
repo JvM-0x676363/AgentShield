@@ -9,6 +9,11 @@
     "incompatible permission grammars. A generic renderer would add more",
     "debugging surface than the payloads it produced."
   ],
+  "references": [
+    "NIST SSDF SP 800-218: PO.3, PO.5, PS.1, PW.4, PW.5, PW.8",
+    "OWASP ASVS 5.0",
+    "OWASP Top 10 for Agentic Applications 2026"
+  ],
   "version": 2,
   "updated": "2026-10",
   "intents": {

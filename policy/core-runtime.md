@@ -4,6 +4,10 @@ This is the short, always-loaded baseline. It changes behaviour on ordinary
 tasks. Read `security-review-playbook.md` in this same directory only for a
 security audit, threat model, framework selection, or risk taxonomy.
 
+References: NIST SSDF SP 800-218 (PO.5, PS.1, PW.4, PW.5); OWASP ASVS 5.0;
+OWASP Top 10 for Agentic Applications 2026. Scope: mandatory baseline;
+optional templates cannot weaken it.
+
 ## Non-negotiable behaviour
 
 - Do not read, print, copy, alter, or retrieve secrets through files, commands,

@@ -1127,6 +1127,27 @@ for termo, rotulo in (("LLM01:2026", "LLM Top 10"), ("ASI01", "Agentic Top 10"),
                       ("API1", "API Top 10")):
     check(termo in taxonomia, "taxonomy covers %s" % rotulo)
 
+# Normative reference headers: anchored to the header itself, not the whole
+# file, so a citation moved into the body or a playbook does not satisfy it.
+NORMATIVE_REFS = ("NIST SSDF SP 800-218", "OWASP Top 10 for Agentic Applications 2026")
+_runtime_head = " ".join(runtime.split("\n## ", 1)[0].split())
+for ref in NORMATIVE_REFS + ("OWASP ASVS 5.0",):
+    check(ref in _runtime_head, "core-runtime header cites %s" % ref)
+for _toml in ("policy/codex-requirements.toml", "policy/codex-requirements-unix.toml",
+              "policy/codex-managed-defaults.toml"):
+    _lines = read(_toml).splitlines()
+    _head = []
+    for _line in _lines:
+        if not _line.startswith("#"):
+            break
+        _head.append(_line)
+    _head = " ".join(l.lstrip("# ").strip() for l in _head)
+    for ref in NORMATIVE_REFS:
+        check(ref in _head, "  %s leading comment cites %s" % (_toml, ref))
+_policy_refs = " ".join(json.loads(read("policy/policy.json")).get("references", []))
+for ref in ("NIST SSDF SP 800-218", "OWASP ASVS 5.0", "OWASP Top 10 for Agentic Applications 2026"):
+    check(ref in _policy_refs, "policy.json references cite %s" % ref)
+
 # Framework guidance over hand-rolling -- the highest-leverage rule for
 # A01/A04/A07, and an explicit request from the team.
 check("hand-roll" in core or "hand-rolled" in core,

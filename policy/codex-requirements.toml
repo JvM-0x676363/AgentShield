@@ -1,6 +1,11 @@
 # security-team-block -- fonte de requirements.toml do Codex CLI
 # Referenciado por targets/codex-managed.json.
 #
+# Security baseline: least privilege, explicit approval and deny-by-default.
+# References: NIST SSDF SP 800-218 (PO.5, PS.1); OWASP Top 10 for Agentic
+# Applications 2026.
+# Scope: mandatory baseline; optional templates cannot weaken it.
+#
 # Users cannot override this layer. A conflicting local value falls back to a
 # compatible value and the user is notified. Do not edit it on endpoints; the
 # scheduled reapply overwrites local changes.
