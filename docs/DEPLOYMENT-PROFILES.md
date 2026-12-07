@@ -183,8 +183,6 @@ group.
 
 Still to record, with the client version:
 
-- **Claude Code, `developer`:** a user `allow` rule stops the prompt for an
-  unmatched command but not for a managed `ask` command.
 - **Claude Code, `strict`:** `curl` is refused, and `npm run` prompts.
 - **Antigravity CLI, `strict`:** `npm run` prompts. Verified on Windows with
   CLI 1.5.25 on 7 December 2026, after the switch to full-line regex rules:
@@ -210,7 +208,19 @@ verified on Windows with Claude Code 2.1.337 after reinstalling `balanced`:
 `/status` reported "Permission rules: Managed settings only
 (allowManagedPermissionRulesOnly)", `curl --version` asked through the
 managed ask rule, and `npm run probe` ran through the managed allow rule while
-the leftover user ask was ignored. Step 3 (`developer`) still has to run.
+the leftover user ask was ignored.
+
+Step 3 (`developer`) was verified on the same machine and client on
+7 December 2026, with the detector reporting `"profile":"developer"` and
+`Bash(hostname:*)` and `Bash(curl:*)` in the user `allow` list. User rules
+applied again: `curl --version` was first refused citing "rule from user
+settings", by the deny the `strict` run had left. With that deny removed,
+`curl --version` asked for approval, so the managed `ask` rule still beat the
+user `allow` rule. `hostname` ran without a prompt. That result is
+consistent with the user `allow` rule, but it is weak evidence, because the
+session ran in auto mode, which may run an unmatched command anyway. The
+`balanced` half of step 3 was not repeated; step 2 had already shown
+`balanced` ignoring user rules.
 
 ### Test procedure (Windows)
 
