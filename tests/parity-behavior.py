@@ -393,6 +393,96 @@ def cenario_perfil():
                 "profile_patch [%s]: %s and writes nothing" % (motor, rotulo), "rc=%d" % rc)
             shutil.rmtree(tmp, ignore_errors=True)
 
+
+REGEX_PAYLOAD = {"permissions": {
+    "deny": ["command(curl)", "command(git config --global core.hooksPath)",
+             "read_file(.env)", "command(regex:wget( .*)?)"],
+    "ask": ["command(*)", "command(a+b [x]{1}|^$?\\y)"],
+    "allow": ["command(npm run)", "command(git status)"]}}
+REGEX_PATCH = {"strict": {"remove": {"permissions.allow": ["command(npm run)"]},
+                          "add": {"permissions.ask": ["command(npm run)"]}}}
+REGEX_ESPERADO = {
+    "balanced": {
+        "deny": ["command(regex:curl( .*)?)",
+                 "command(regex:git config --global core\\.hooksPath( .*)?)",
+                 "read_file(.env)", "command(regex:wget( .*)?)"],
+        "ask": ["command(*)", "command(regex:a\\+b \\[x\\]\\{1\\}\\|\\^\\$\\?\\\\y( .*)?)"],
+        "allow": ["command(regex:npm run( .*)?)", "command(regex:git status( .*)?)"]},
+    "strict": {
+        "deny": ["command(regex:curl( .*)?)",
+                 "command(regex:git config --global core\\.hooksPath( .*)?)",
+                 "read_file(.env)", "command(regex:wget( .*)?)"],
+        "ask": ["command(*)", "command(regex:a\\+b \\[x\\]\\{1\\}\\|\\^\\$\\?\\\\y( .*)?)",
+                "command(regex:npm run( .*)?)"],
+        "allow": ["command(regex:git status( .*)?)"]},
+}
+
+
+def _monta_regex(raiz, payload, paths):
+    monta_raiz(raiz, False)
+    alvo_json = os.path.join(raiz, "targets", "teste.json")
+    d = json.loads(io.open(alvo_json, encoding="utf-8").read())
+    d["files"] = [
+        {"dest": {k: "${HOME}/rules.json" for k in ("windows", "linux", "darwin")},
+         "format": "json", "strategy": "merge-permission-lists",
+         "list_parent": "permissions", "lists": ["deny", "ask", "allow"],
+         "payload": payload, "profile_patch": REGEX_PATCH,
+         "command_regex_by_os": {k: paths for k in ("windows", "linux", "darwin")}},
+    ]
+    io.open(alvo_json, "w", encoding="utf-8", newline="\n").write(
+        json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+
+
+def cenario_command_regex():
+    """command_regex_by_os: prefix rules become full-line regex, after the profile patch."""
+    listas = ["permissions.deny", "permissions.ask", "permissions.allow"]
+    bytes_por_motor = {}
+    for motor in ("py", "ps"):
+        bytes_por_motor[motor] = {}
+        for perfil, esperado in REGEX_ESPERADO.items():
+            tmp = tempfile.mkdtemp(dir=TMPDIR)
+            raiz = os.path.join(tmp, "raiz")
+            home = os.path.join(tmp, "home")
+            os.makedirs(raiz)
+            os.makedirs(home)
+            _monta_regex(raiz, REGEX_PAYLOAD, listas)
+            _, rc, _ = roda(motor, raiz, home, perfil=perfil)
+            escrito = _le_bytes(os.path.join(home, "rules.json"))
+            perm = json.loads(escrito.decode("utf-8")).get("permissions", {}) if escrito else {}
+            chk(rc == 0 and all(perm.get(k) == v for k, v in esperado.items()),
+                "command_regex_by_os [%s]: %s rules rewritten" % (motor, perfil),
+                "rc=%d got=%r" % (rc, perm))
+            _, rc2, saida2 = roda(motor, raiz, home, perfil=perfil)
+            chk(rc2 == 0 and "unchanged" in saida2,
+                "command_regex_by_os [%s]: %s rerun is unchanged" % (motor, perfil))
+            bytes_por_motor[motor][perfil] = escrito
+            shutil.rmtree(tmp, ignore_errors=True)
+    chk(bytes_por_motor["py"] == bytes_por_motor["ps"],
+        "command_regex_by_os: both engines write the SAME bytes")
+
+    repetido = json.loads(json.dumps(REGEX_PAYLOAD))
+    repetido["permissions"]["deny"].append("command(regex:curl( .*)?)")
+    nao_lista = json.loads(json.dumps(REGEX_PAYLOAD))
+    nao_lista["permissions"]["mode"] = "x"
+    casos = [(repetido, listas, "repeated in 'permissions.deny'", "repeat after rewrite"),
+             (nao_lista, listas + ["permissions.mode"], "'permissions.mode' is not a list",
+              "non-list path"),
+             (REGEX_PAYLOAD, listas + ["permissions.gone"], "not found in payload",
+              "missing path")]
+    for motor in ("py", "ps"):
+        for payload, paths, msg, rotulo in casos:
+            tmp = tempfile.mkdtemp(dir=TMPDIR)
+            raiz = os.path.join(tmp, "raiz")
+            home = os.path.join(tmp, "home")
+            os.makedirs(raiz)
+            os.makedirs(home)
+            _monta_regex(raiz, payload, paths)
+            _, rc, saida = roda(motor, raiz, home, perfil="balanced")
+            chk(rc == 1 and msg in saida and not os.listdir(home),
+                "command_regex_by_os [%s]: %s fails closed and writes nothing" % (motor, rotulo),
+                "rc=%d" % rc)
+            shutil.rmtree(tmp, ignore_errors=True)
+
 ARGS = None
 
 
@@ -450,6 +540,7 @@ def main():
     print("=" * 78)
 
     cenario_perfil()
+    cenario_command_regex()
 
     print("")
     print("RESULT: %d OK, %d FAIL" % (_ok, _fail))

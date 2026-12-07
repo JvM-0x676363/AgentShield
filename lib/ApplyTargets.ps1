@@ -390,6 +390,51 @@ function Get-ProfilePatchedSpec {
     return $copy
 }
 
+# Counterpart of command_line_regex in lib/apply_targets.py: command(x) becomes
+# command(regex:x( .*)?) with x escaped as a literal. Antigravity matches
+# command rules against the whole line in Windows shells.
+function Convert-CommandLineRegex {
+    param([string]$Rule)
+    if (-not ($Rule.StartsWith("command(", [System.StringComparison]::Ordinal) -and $Rule.EndsWith(")", [System.StringComparison]::Ordinal))) { return $Rule }
+    $inner = $Rule.Substring(8, $Rule.Length - 9)
+    if ($inner -ceq "*" -or $inner.StartsWith("regex:", [System.StringComparison]::Ordinal)) { return $Rule }
+    $specials = '\.^$|?*+()[]{}'
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($c in $inner.ToCharArray()) {
+        if ($specials.IndexOf($c) -ge 0) { [void]$sb.Append('\') }
+        [void]$sb.Append($c)
+    }
+    return "command(regex:" + $sb.ToString() + "( .*)?)"
+}
+
+# Counterpart of apply_command_regex_by_os: runs after the profile patch, on a
+# deep copy, and fails closed on a missing path, a non-list, or a repeat.
+function Get-CommandRegexSpec {
+    param($Spec, [string]$Os)
+    if (-not ($Spec.PSObject.Properties.Name -contains "command_regex_by_os")) { return $Spec }
+    if (-not ($Spec.command_regex_by_os.PSObject.Properties.Name -contains $Os)) { return $Spec }
+    $paths = @($Spec.command_regex_by_os.$Os)
+    if ($paths.Count -eq 0) { return $Spec }
+    $copy = Copy-JsonValue $Spec
+    if ($null -eq $copy.payload -or -not ($copy.payload -is [System.Management.Automation.PSCustomObject])) {
+        throw "command_regex_by_os requires a 'payload' object"
+    }
+    foreach ($dotted in $paths) {
+        $at = Get-PatchNode -Payload $copy.payload -Dotted $dotted
+        $current = $at.Node.($at.Key)
+        if (-not ($current -is [System.Array])) { throw "command_regex_by_os: '$dotted' is not a list" }
+        $out = @()
+        foreach ($item in $current) {
+            $rule = $item
+            if ($item -is [string]) { $rule = Convert-CommandLineRegex -Rule $item }
+            if ($out -ccontains $rule) { throw "command_regex_by_os: '$rule' repeated in '$dotted'" }
+            $out += $rule
+        }
+        $at.Node.($at.Key) = [object[]]$out
+    }
+    return $copy
+}
+
 function Set-PayloadByOs {
     param($Spec, [string]$HomeDir, [string]$Os)
 
@@ -1027,6 +1072,7 @@ function Invoke-Target {
 
         try {
             $spec = Get-ProfilePatchedSpec -Spec $spec -ProfileName $PolicyProfile
+            $spec = Get-CommandRegexSpec -Spec $spec -Os $Os
             $msg = switch ($spec.strategy) {
                 "overwrite"              { Invoke-Overwrite            -Spec $spec -Dst $dst -RootDir $RootDir -Dry $Dry }
                 "remove"                 { Invoke-Remove               -Spec $spec -Dst $dst -RootDir $RootDir -Dry $Dry }
