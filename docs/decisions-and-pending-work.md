@@ -112,34 +112,32 @@ can override a specific permission.
 
 ### Validate before distributing
 
-1. **Codex empty MCP allowlist: runtime evidence (high priority).** The
-   policy part is done. Since #11, `policy/codex-requirements.toml` and
+1. **Codex empty MCP allowlist: runtime evidence: done on 7 December 2026.**
+   Since #11, `policy/codex-requirements.toml` and
    `policy/codex-requirements-unix.toml` ship an explicit, empty
    `[mcp_servers]` table, and `validate-config.py` fails if either file names
-   a server. The earlier candidate profile, which removed the table entirely,
-   is superseded and is not needed: keeping the table present is what keeps
-   MCP governance specified.
+   a server. Keeping the table present is what keeps MCP governance
+   specified.
 
-   What is still missing is evidence from a real client that the empty table
-   behaves as intended. Run this in a disposable WSL instance where the
-   AgentShield managed layer has been applied as root, so
-   `/etc/codex/requirements.toml` is the active Unix file:
+   The runtime evidence comes from a disposable Ubuntu 24.04 WSL2
+   distribution (WSL 3.0.5, Codex CLI 0.174.0) with the managed layer applied
+   as root. The hash of `/etc/codex/requirements.toml` matched the source.
+   Under a temporary `CODEX_HOME`:
+   - The first listing showed no MCP server.
+   - `codex mcp add` accepted the probe into the user configuration.
+   - The second listing showed the probe as
+     `disabled: requirements (/etc/codex/requirements.toml)`.
 
-       # The temporary directory preserves the user's configuration.
-       probe_home="$(mktemp -d)"
-       trap 'rm -rf "$probe_home"' EXIT
-       CODEX_HOME="$probe_home" codex mcp list
-       CODEX_HOME="$probe_home" codex mcp add rejected-probe -- /usr/bin/true
-       CODEX_HOME="$probe_home" codex mcp list
-
-   Record the Codex version, each exit code, and whether rejected-probe was
-   refused when added or listed but never started. Approve only if Codex
-   starts with the managed file, the first listing contains no MCP, and the
-   probe cannot run because of managed policy. Do not share personal
-   configuration output, credentials, or user paths.
-2. **WSL and the Windows sandbox:** run installation, deployment, and the
-   detectors in WSL; record the result of the elevated Windows fallback
-   without weakening it to `unelevated`.
+   A launch check confirmed it: with the managed file, a marker-writing server
+   did not start during `codex exec`. With the file moved aside, the same
+   server started. The procedure is in `docs/WSL-CODEX-RUNTIME-TEST.md`.
+   Native Windows was not part of this run.
+2. **WSL and the Windows sandbox:** WSL2 is already recorded as validated in
+   `docs/WINDOWS-SANDBOX.md`; Part A of `docs/WSL-CODEX-RUNTIME-TEST.md`
+   refreshes that evidence for the current engines. What stays open is native
+   Windows: automatic fallback to `elevated` after an MXC startup failure, and
+   the Codex Desktop new-thread failure. Record both without weakening the
+   sandbox to `unelevated` (Part B of the runbook).
 
 ### Product evolution
 
@@ -173,8 +171,10 @@ can override a specific permission.
    A Claude Mod must also meet the admission requirements in
    `docs/CLAUDE-MODS.md`.
 5. **Per-vendor MCP templates:** the `code-quality` template is already opt-in
-   for Claude and Antigravity. Add Codex only after the item 1 runtime
-   evidence and a TOML merge strategy that does not touch the developer's
+   for Claude and Antigravity. For Codex, the item 1 evidence is in: the
+   managed empty allowlist disables user-added servers, so a Codex template
+   also needs a managed allowlist entry, not only a user entry. What remains
+   is a TOML merge strategy that does not touch the developer's
    `config.toml`.
 
 ### Ongoing maintenance
