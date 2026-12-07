@@ -205,8 +205,12 @@ Claude Code 2.1.337 refused `curl --version` citing "rule from user
 settings": a deny left in `~/.claude/settings.json` by the earlier `strict`
 run, which the lock should have dropped. AgentShield wrote
 `allowManagedPermissionRulesOnly` inside `permissions`, where Claude Code
-ignores it; the documented key is top-level. Fixed in v1.3.1. Steps 2 and 3
-need to run again on that release.
+ignores it; the documented key is top-level. Fixed in v1.3.1, and
+verified on Windows with Claude Code 2.1.337 after reinstalling `balanced`:
+`/status` reported "Permission rules: Managed settings only
+(allowManagedPermissionRulesOnly)", `curl --version` asked through the
+managed ask rule, and `npm run probe` ran through the managed allow rule while
+the leftover user ask was ignored. Step 3 (`developer`) still has to run.
 
 ### Test procedure (Windows)
 
