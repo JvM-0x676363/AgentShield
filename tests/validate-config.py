@@ -1415,6 +1415,16 @@ check("agent-shield-scan.py" in text,
 check("--staged" in text and "last-scan.json" in text,
       "hook uses staged mode and saves scanner state")
 check("|| true" in text, "hook remains audit-only when a scanner reports findings")
+# `command -v python3` succeeds for the Windows Store alias, which cannot run, so
+# the scan silently never happened. Each interpreter must be probed before use.
+check("sys.exit(0 if sys.version_info[0] == 3 else 1)" in text,
+      "hook probes that the Python interpreter actually runs")
+_hook_runs = re.findall(r"python_works ([^;\n]+); then\n\s*run_scan ([^|\n]+?) \|\| true", text)
+check(len(_hook_runs) == 3 and all(a.strip() == b.strip() for a, b in _hook_runs),
+      "hook runs the scanner only with an interpreter that passed the probe",
+      _hook_runs or "no probed run_scan branches found")
+check(not re.search(r"command -v (?:python3?|py)\b", text),
+      "hook does not trust 'command -v' to select Python")
 
 SCAN_ENGINE = "scripts/scan/agent_shield_scan.py"
 if check(os.path.isfile(os.path.join(ROOT, SCAN_ENGINE)), "exists: %s" % SCAN_ENGINE):

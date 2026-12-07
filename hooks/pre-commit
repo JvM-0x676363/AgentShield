@@ -19,13 +19,18 @@ if [ ! -f "$RUNNER" ]; then
   exit 0
 fi
 
-if command -v python3 >/dev/null 2>&1; then
+# Probe each candidate instead of trusting `command -v`: on Windows, python3
+# often resolves to the Microsoft Store alias, which exists but cannot run.
+python_works() {
+  "$@" -c 'import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)' >/dev/null 2>&1
+}
+
+if python_works python3; then
   run_scan python3 || true
-elif command -v python >/dev/null 2>&1; then
+elif python_works python; then
   run_scan python || true
-elif command -v py >/dev/null 2>&1; then
-  py -3 "$RUNNER" --staged \
-    --state-path "$STATE_DIR/last-scan.json" --output-mode Console || true
+elif python_works py -3; then
+  run_scan py -3 || true
 else
   echo "[AGENTSHIELD SCAN] result: environment_blocked (python3_not_found)"
 fi
