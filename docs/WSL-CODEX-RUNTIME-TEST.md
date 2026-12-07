@@ -56,14 +56,27 @@ sudo apt-get install -y git python3 bubblewrap
 python3 -c 'import sys; raise SystemExit(sys.version_info[0] != 3)'
 ```
 
-Install the Codex CLI with the method the vendor currently documents, and
-record `codex --version`. Use only an official source.
-
-Clone the reviewed checkout from the Windows drive instead of the network, so
-the test runs exactly the revision you reviewed:
+Install the Codex CLI from an official source and record `codex --version`.
+The 2026-12-07 run used the vendor's npm package, whose repository is
+`github.com/openai/codex`, with the distribution's own Node.js 18:
 
 ```bash
-git clone /mnt/<drive>/<path>/AgentShield ~/AgentShield
+sudo apt-get install -y nodejs npm
+npm view @openai/codex version repository.url
+sudo npm install -g @openai/codex@<version>
+```
+
+Clone the reviewed checkout from the Windows drive instead of the network, so
+the test runs exactly the revision you reviewed. A Windows checkout is owned by
+another user inside WSL, so Git refuses it as dubious ownership. Neither
+`git -c safe.directory=...` nor the `GIT_CONFIG_*` variables reach the
+process that serves the clone, so trust the exact path in this distribution's
+global configuration. The distribution is deleted at the end, so this does
+not touch your own Git configuration:
+
+```bash
+git config --global --add safe.directory /mnt/<drive>/<path>/AgentShield/.git
+git clone --branch <branch> /mnt/<drive>/<path>/AgentShield ~/AgentShield
 cd ~/AgentShield
 git rev-parse --short HEAD
 ```
@@ -137,13 +150,44 @@ Record:
 - the Codex version and the three exit codes;
 - whether Codex started with the managed file active;
 - whether the first listing showed no MCP server;
-- whether `rejected-probe` was refused when added, or was listed but never
-  started.
+- the probe's status in the second listing.
 
-Item 1 passes only if Codex starts with the managed file, the first listing
-contains no MCP server, and the probe cannot run because of managed policy. A
-probe that is listed and could start is a failure, even if nothing else went
-wrong.
+`codex mcp add` does not refuse the server: it writes it to the user
+configuration. The managed policy acts when the server is listed or
+started. With Codex 0.174.0, the second listing shows the probe as
+`disabled: requirements (/etc/codex/requirements.toml)`.
+
+A listing is not proof that the server never starts. Confirm that with a
+control that the distribution can afford: add a server that only creates a
+marker file, run one `codex exec` without credentials, and check the marker.
+Then repeat with the managed file moved aside, and restore it:
+
+```bash
+probe_home="$(mktemp -d)"
+printf '#!/bin/sh\ntouch "%s/started"\nexec sleep 5\n' "$probe_home" > "$probe_home/mcp.sh"
+chmod +x "$probe_home/mcp.sh"
+CODEX_HOME="$probe_home" codex mcp add launch-probe -- "$probe_home/mcp.sh"
+CODEX_HOME="$probe_home" timeout 40 codex exec --skip-git-repo-check "reply ok" </dev/null
+test -e "$probe_home/started" && echo mcp_started=yes || echo mcp_started=no
+rm -rf "$probe_home"
+```
+
+Run it once as is. Then run `sudo mv /etc/codex/requirements.toml /root/`,
+run it again, and move the file back. Check its hash against the source
+again before continuing. Codex starts MCP servers before it fails on the
+missing credentials, so the control run must report `mcp_started=yes`. If it
+does not, the test cannot tell a blocked server from one that was never due
+to start.
+
+Item 1 passes only if all of these hold:
+
+- Codex starts with the managed file;
+- the first listing contains no MCP server;
+- the probe is listed as disabled by requirements;
+- the launch check reports `mcp_started=no` with the managed file and
+  `mcp_started=yes` without it.
+
+A probe that starts under the managed file is a failure.
 
 ### 7. Tear down
 
