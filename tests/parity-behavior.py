@@ -89,16 +89,16 @@ def monta_raiz(tmp, com_superseded):
                 json.dumps(target, indent=2, ensure_ascii=False) + "\n")
 
 
-def roda(motor, raiz, home):
+def roda(motor, raiz, home, dry=False):
     if motor == "py":
         cmd = [sys.executable, os.path.join(ROOT, "lib", "apply_targets.py"),
                "--root", raiz, "--scope", "user", "--only", "teste",
-               "--home", home]
+               "--home", home] + (["--dry-run"] if dry else [])
     else:
         cmd = [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass",
                "-File", os.path.join(ROOT, "lib", "ApplyTargets.ps1"),
                "-Root", raiz, "-Scope", "user", "-Only", "teste",
-               "-TargetHome", home]
+               "-TargetHome", home] + (["-DryRun"] if dry else [])
     r = subprocess.run(cmd, capture_output=True, text=True)
     caminho = os.path.join(home, "target.md")
     conteudo = None
@@ -183,6 +183,71 @@ def cenario_remove(nome, arquivo_existe):
         else "still present -- exclusive MCP control would continue applying")
 
 
+def _le_bytes(caminho):
+    return io.open(caminho, "rb").read() if os.path.isfile(caminho) else None
+
+
+def cenario_reaplica(nome, estrategia, conteudo_inicial=None):
+    """Rerunning with nothing to change must leave the file and its backup alone.
+
+    Before the fix, every rerun rewrote identical files and replaced the .bak,
+    so the second rerun after a user edit discarded the backup of that edit.
+    """
+    estados = {}
+    for motor in ("py", "ps"):
+        tmp = tempfile.mkdtemp(dir=TMPDIR)
+        raiz = os.path.join(tmp, "raiz")
+        home = os.path.join(tmp, "home")
+        os.makedirs(raiz)
+        os.makedirs(home)
+        monta_raiz(raiz, False)
+        if estrategia == "overwrite":
+            alvo_json = os.path.join(raiz, "targets", "teste.json")
+            d = json.loads(io.open(alvo_json, encoding="utf-8").read())
+            d["files"] = [{
+                "dest": {k: "${HOME}/target.md" for k in ("windows", "linux", "darwin")},
+                "format": "markdown",
+                "strategy": "overwrite",
+                "payload_file": "policy/rules.md",
+            }]
+            io.open(alvo_json, "w", encoding="utf-8", newline="\n").write(
+                json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+        caminho = os.path.join(home, "target.md")
+        bak = caminho + ".bak"
+        if conteudo_inicial is not None:
+            io.open(caminho, "w", encoding="utf-8", newline="\n").write(conteudo_inicial)
+
+        roda(motor, raiz, home)
+        if estrategia == "overwrite":
+            # The dev edits the owned file; the next run restores the payload
+            # and keeps the edit in .bak.
+            io.open(caminho, "w", encoding="utf-8", newline="\n").write("DEV EDIT\n")
+            roda(motor, raiz, home)
+        primeiro = _le_bytes(caminho)
+        bak_antes = _le_bytes(bak)
+        _, rc, saida_dry = roda(motor, raiz, home, dry=True)
+        _, rc2, saida = roda(motor, raiz, home)
+        estados[motor] = (_le_bytes(caminho), _le_bytes(bak))
+        chk(rc == 0 and rc2 == 0, "%s [%s]: engine exits 0" % (nome, motor), "rc=%d/%d" % (rc, rc2))
+        chk("unchanged (content identical)" in saida_dry and "would " not in saida_dry,
+            "%s [%s]: dry-run reports nothing to change" % (nome, motor))
+        chk("unchanged (content identical)" in saida,
+            "%s [%s]: rerun reports content identical" % (nome, motor))
+        chk(estados[motor][0] == primeiro, "%s [%s]: rerun leaves the file bytes alone" % (nome, motor))
+        chk(estados[motor][1] == bak_antes, "%s [%s]: rerun leaves the backup alone" % (nome, motor),
+            "bak=%r" % (estados[motor][1],))
+        if estrategia == "overwrite":
+            chk(estados[motor][1] == b"DEV EDIT\n",
+                "%s [%s]: backup still holds the dev edit" % (nome, motor))
+        else:
+            chk(estados[motor][0] is not None and estados[motor][0].startswith(MARCADOR.encode()),
+                "%s [%s]: block at file start has no leading blank lines" % (nome, motor),
+                "start=%r" % (estados[motor][0] or b"")[:12])
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    chk(estados["py"] == estados["ps"], "%s: both engines reach the SAME state" % nome)
+
+
 ARGS = None
 
 
@@ -216,6 +281,16 @@ def main():
 
     cenario_remove("remove with file present", True)
     cenario_remove("remove with file already absent", False)
+
+    print("")
+    print("=" * 78)
+    print("Behavioral parity: rerun with nothing to change")
+    print("=" * 78)
+
+    cenario_reaplica("overwrite rerun", "overwrite")
+    cenario_reaplica("md-block rerun", "md-block")
+    cenario_reaplica("md-block written by an older engine", "md-block",
+                     "\n\n" + MARCADOR + "\nRULE ONE\n" + MARCADOR + "\n")
 
     print("")
     print("RESULT: %d OK, %d FAIL" % (_ok, _fail))
