@@ -79,6 +79,7 @@ py_json() {
 }
 
 MCP_TEMPLATE="none"
+POLICY_PROFILE="balanced"
 ONLY="all"
 
 usage() {
@@ -92,6 +93,7 @@ Usage: bash install.sh [options]
                                --only managed          (enforcement layers only)
                                --only claude-managed   (specific target)
   --mcp-template <name>  Optional MCP template: none (default) or code-quality
+  --policy-profile <p>   Deployment profile: strict, balanced (default), or developer
   --list-targets         List available targets and selectors and exit
   --skip-tools           Do not download gitleaks/trivy
   --skip-vscode          Do not install VS Code extensions
@@ -119,6 +121,8 @@ while [[ $# -gt 0 ]]; do
         --only=*)       ONLY="${1#*=}" ;;
         --mcp-template) shift; MCP_TEMPLATE="${1:-}" ;;
         --mcp-template=*) MCP_TEMPLATE="${1#*=}" ;;
+        --policy-profile) shift; POLICY_PROFILE="${1:-}" ;;
+        --policy-profile=*) POLICY_PROFILE="${1#*=}" ;;
         --list-targets) exec "${PY:-python3}" "$SCRIPT_DIR/lib/apply_targets.py" \
                              --root "$SCRIPT_DIR" --list-targets ;;
         --skip-tools)   SKIP_TOOLS=true ;;
@@ -130,6 +134,11 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
+
+case "$POLICY_PROFILE" in
+    strict|balanced|developer) ;;
+    *) echo "--policy-profile must be strict, balanced, or developer" >&2; exit 2 ;;
+esac
 
 case "$MCP_TEMPLATE" in
     none) ;;
@@ -229,7 +238,7 @@ emit_event start
 $DRY_RUN && info "Dry-run mode -- no changes will be made\n"
 MODE="apply"; $DRY_RUN && MODE="dry-run"
 echo -e "\n${CYAN}=== AgentShield | workstation install ===${NC}"
-info "Execution mode: $MODE; runner=install; scope=user; selected=$ONLY"
+info "Execution mode: $MODE; runner=install; scope=user; selected=$ONLY; profile=$POLICY_PROFILE"
 
 # Linux requires Bubblewrap for Codex sandbox to be predictable. The
 # client may attempt a built-in helper without it, but that depends on user
@@ -273,7 +282,7 @@ ensure_codex_sandbox_prereqs_unix || warn "  Codex may use fallback, but Linux s
 if [[ -n "$PY" ]]; then
     SEL_RC=0
     "$PY" "$SCRIPT_DIR/lib/apply_targets.py" --root "$SCRIPT_DIR" \
-        --scope machine --only "$ONLY" --dry-run >/dev/null 2>&1 || SEL_RC=$?
+        --scope machine --only "$ONLY" --policy-profile "$POLICY_PROFILE" --dry-run >/dev/null 2>&1 || SEL_RC=$?
     if [[ "$SEL_RC" -eq 2 ]]; then
         # Re-run WITHOUT redirection: engine prints valid vocabulary to stdout.
         "$PY" "$SCRIPT_DIR/lib/apply_targets.py" --root "$SCRIPT_DIR" \
@@ -339,7 +348,7 @@ else
         warn "DRY-RUN without root: the plan below is what WOULD BE written."
         warn "  In a real run this step would be SKIPPED until run with sudo."
     fi
-    MACHINE_ARGS=(--root "$SCRIPT_DIR" --scope machine --only "$ONLY")
+    MACHINE_ARGS=(--root "$SCRIPT_DIR" --scope machine --only "$ONLY" --policy-profile "$POLICY_PROFILE")
     $DRY_RUN && MACHINE_ARGS+=(--dry-run)
     [[ -n "$EXPERIMENTAL_RECEIPT_DIR" && "$DRY_RUN" == false ]] && MACHINE_ARGS+=(--receipt-dir "$EXPERIMENTAL_RECEIPT_DIR")
     if "$PY" "$SCRIPT_DIR/lib/apply_targets.py" "${MACHINE_ARGS[@]}"; then
@@ -370,7 +379,7 @@ sep
 echo -e "\n${CYAN}[AI Configuration - User Scope]${NC}"
 emit_event phase user_configuration
 
-APPLY_ARGS=(--root "$SCRIPT_DIR" --scope user --home "$TARGET_HOME" --only "$ONLY")
+APPLY_ARGS=(--root "$SCRIPT_DIR" --scope user --home "$TARGET_HOME" --only "$ONLY" --policy-profile "$POLICY_PROFILE")
 $DRY_RUN && APPLY_ARGS+=(--dry-run)
 [[ -n "$EXPERIMENTAL_RECEIPT_DIR" && "$DRY_RUN" == false ]] && APPLY_ARGS+=(--receipt-dir "$EXPERIMENTAL_RECEIPT_DIR")
 
@@ -656,9 +665,9 @@ fi
 
 # Stable final line for grep in fleet rollouts.
 DRY_FLAG=0; $DRY_RUN && DRY_FLAG=1
-echo "AGENTSHIELD: INSTALL DONE failed=$FAILED_TARGETS admin=$ADMIN_APPLIED merges_skipped=$MERGES_SKIPPED only=$ONLY dry=$DRY_FLAG"
+echo "AGENTSHIELD: INSTALL DONE failed=$FAILED_TARGETS admin=$ADMIN_APPLIED merges_skipped=$MERGES_SKIPPED only=$ONLY dry=$DRY_FLAG profile=$POLICY_PROFILE"
 RESULT_STATUS="success"; [[ "$FAILED_TARGETS" == "1" ]] && RESULT_STATUS="failed"
-echo "AGENTSHIELD: RESULT status=$RESULT_STATUS runner=install scope=user managed=$ADMIN_APPLIED dry_run=$DRY_FLAG selected=$ONLY"
+echo "AGENTSHIELD: RESULT status=$RESULT_STATUS runner=install scope=user managed=$ADMIN_APPLIED dry_run=$DRY_FLAG selected=$ONLY profile=$POLICY_PROFILE"
 if [[ "$OUTPUT_MODE" != "Console" ]]; then
     DURATION_MS="$(( ($(date +%s) - STARTED_EPOCH) * 1000 ))"
     printf '{"schema_version":1,"event":"result","run_id":"%s","started_at_utc":"%s","duration_ms":%s,"status":"%s","exit_code":%s,"runner":"install","scope":"user","selected":%s,"managed":%s,"dry_run":%s,"targets":{"failed":%s},"log_path":%s}\n' \

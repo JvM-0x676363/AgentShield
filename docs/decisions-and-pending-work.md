@@ -149,16 +149,12 @@ can override a specific permission.
 
 ### Product evolution
 
-3. **Deployment profiles:** the privilege differences are defined in
-   [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md), which replaces an
-   earlier draft contract that kept `developer` identical to `balanced`.
-   `balanced` is the current baseline and the default. `strict` moves
-   `npm run`/`npm test` and the cloud reads to ask and denies `curl`/`wget`.
-   `developer` only drops `allowManagedPermissionRulesOnly`. Codex is
-   identical in all three. Before implementation, decide whether
-   `developer` is refused on hosts where the developer is a local
-   administrator. Implementation, validator invariants, and runtime
-   evidence are pending.
+3. **Deployment profiles: implemented.** `-PolicyProfile` / `--policy-profile`
+   selects `strict`, `balanced` (default), or `developer`, as defined in
+   [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md). `developer` is allowed on
+   hosts where the developer is a local administrator: AgentShield serves both
+   individual developers and companies. Runtime evidence on real clients is
+   still pending.
 4. **Plugin templates:** keep plugins disabled by default. Create
    `PluginTemplate` only for an integration that meets every point below:
    - **Source:** the vendor's official distribution or source reviewed in

@@ -33,7 +33,11 @@ param(
     [string[]] $Only = @("all"),
     [switch]   $ListTargets,
     [switch]   $DryRun,
-    [string]   $ReceiptDir
+    [string]   $ReceiptDir,
+    # Deployment profile: strict | balanced | developer. Validated below so an
+    # invalid value exits 2 like an invalid selector. Not named -Profile
+    # ($PROFILE is an automatic variable).
+    [string]   $PolicyProfile = "balanced"
 )
 
 $ErrorActionPreference = "Stop"
@@ -298,6 +302,93 @@ function ConvertTo-OrderedHashtable {
 }
 
 # --- path and payload resolution ----------------------------------------------
+
+function Get-PatchNode {
+    param($Payload, [string]$Dotted)
+    $parts = $Dotted.Split(".")
+    $node = $Payload
+    for ($i = 0; $i -lt ($parts.Count - 1); $i++) {
+        if ($null -eq $node -or -not ($node.PSObject.Properties.Name -contains $parts[$i])) {
+            throw "profile_patch: '$Dotted' not found in payload"
+        }
+        $node = $node.($parts[$i])
+    }
+    $last = $parts[$parts.Count - 1]
+    if ($null -eq $node -or -not ($node.PSObject.Properties.Name -contains $last)) {
+        throw "profile_patch: '$Dotted' not found in payload"
+    }
+    return @{ Node = $node; Key = $last }
+}
+
+# Deep copy of a manifest object as ConvertFrom-Json returns it: PSCustomObject,
+# arrays, and scalars. Serializing through ConvertTo-Json would also work but
+# its PowerShell 5.1 output differs from Python's, which the validator forbids.
+function Copy-JsonValue {
+    param($Value)
+    if ($Value -is [System.Management.Automation.PSCustomObject]) {
+        $copy = New-Object PSObject
+        foreach ($prop in $Value.PSObject.Properties) {
+            $copy | Add-Member -NotePropertyName $prop.Name -NotePropertyValue (Copy-JsonValue $prop.Value)
+        }
+        return $copy
+    }
+    if ($Value -is [System.Array]) {
+        $items = @()
+        foreach ($item in $Value) { $items += ,(Copy-JsonValue $item) }
+        return ,([object[]]$items)
+    }
+    return $Value
+}
+
+# Counterpart of apply_profile_patch in lib/apply_targets.py: remove and add
+# act on lists, set on scalars, and the patch fails closed. Works on a deep
+# copy so the loaded manifest stays as written.
+function Get-ProfilePatchedSpec {
+    param($Spec, [string]$ProfileName)
+    if (-not ($Spec.PSObject.Properties.Name -contains "profile_patch")) { return $Spec }
+    if (-not ($Spec.profile_patch.PSObject.Properties.Name -contains $ProfileName)) { return $Spec }
+    $patch = $Spec.profile_patch.$ProfileName
+    $copy = Copy-JsonValue $Spec
+    if ($null -eq $copy.payload -or -not ($copy.payload -is [System.Management.Automation.PSCustomObject])) {
+        throw "profile_patch requires a 'payload' object"
+    }
+    if ($patch.PSObject.Properties.Name -contains "remove") {
+        foreach ($prop in $patch.remove.PSObject.Properties) {
+            $at = Get-PatchNode -Payload $copy.payload -Dotted $prop.Name
+            $current = $at.Node.($at.Key)
+            if (-not ($current -is [System.Array])) { throw "profile_patch: '$($prop.Name)' is not a list" }
+            $items = @($prop.Value)
+            foreach ($item in $items) {
+                if (-not ($current -ccontains $item)) { throw "profile_patch remove: '$item' not in '$($prop.Name)'" }
+            }
+            $kept = @()
+            foreach ($x in $current) { if (-not ($items -ccontains $x)) { $kept += $x } }
+            $at.Node.($at.Key) = [object[]]$kept
+        }
+    }
+    if ($patch.PSObject.Properties.Name -contains "add") {
+        foreach ($prop in $patch.add.PSObject.Properties) {
+            $at = Get-PatchNode -Payload $copy.payload -Dotted $prop.Name
+            $current = $at.Node.($at.Key)
+            if (-not ($current -is [System.Array])) { throw "profile_patch: '$($prop.Name)' is not a list" }
+            foreach ($item in @($prop.Value)) {
+                if ($current -ccontains $item) { throw "profile_patch add: '$item' already in '$($prop.Name)'" }
+            }
+            $at.Node.($at.Key) = [object[]](@($current) + @($prop.Value))
+        }
+    }
+    if ($patch.PSObject.Properties.Name -contains "set") {
+        foreach ($prop in $patch.set.PSObject.Properties) {
+            $at = Get-PatchNode -Payload $copy.payload -Dotted $prop.Name
+            $current = $at.Node.($at.Key)
+            if ($current -is [System.Array] -or $current -is [System.Management.Automation.PSCustomObject]) {
+                throw "profile_patch set: '$($prop.Name)' is not a scalar"
+            }
+            $at.Node.($at.Key) = $prop.Value
+        }
+    }
+    return $copy
+}
 
 function Set-PayloadByOs {
     param($Spec, [string]$HomeDir, [string]$Os)
@@ -935,6 +1026,7 @@ function Invoke-Target {
         Set-PayloadByOs -Spec $spec -HomeDir $HomeDir -Os $Os
 
         try {
+            $spec = Get-ProfilePatchedSpec -Spec $spec -ProfileName $PolicyProfile
             $msg = switch ($spec.strategy) {
                 "overwrite"              { Invoke-Overwrite            -Spec $spec -Dst $dst -RootDir $RootDir -Dry $Dry }
                 "remove"                 { Invoke-Remove               -Spec $spec -Dst $dst -RootDir $RootDir -Dry $Dry }
@@ -1046,6 +1138,12 @@ if ($ListTargets) {
     exit 0
 }
 
+# --- Resolve -PolicyProfile ------------------------------------------------
+if (@("strict", "balanced", "developer") -cnotcontains $PolicyProfile) {
+    Err "unknown policy profile: valid values are strict, balanced, developer"
+    exit 2
+}
+
 # --- Resolve -Only -------------------------------------------------------
 $onlySet = New-Object 'System.Collections.Generic.HashSet[string]'
 foreach ($o in @($Only)) {
@@ -1100,7 +1198,7 @@ if ($selected.Count -eq 0) {
 if ($DryRun) { Warn "DRY-RUN: nothing will be written" }
 $selDesc = "all"
 if (-not $onlySet.Contains("all")) { $selDesc = (($onlySet | Sort-Object) -join ",") }
-Write-Host "OS: $OsKey | scope: $($scopes -join ',') | only: $selDesc | targets: $($selected.Count)" -ForegroundColor Cyan
+Write-Host "OS: $OsKey | scope: $($scopes -join ',') | only: $selDesc | profile: $PolicyProfile | targets: $($selected.Count)" -ForegroundColor Cyan
 
 $inScopeTotal = 0
 foreach ($t in $allTargets) { if ($scopes -contains $t.scope) { $inScopeTotal++ } }

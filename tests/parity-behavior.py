@@ -89,16 +89,20 @@ def monta_raiz(tmp, com_superseded):
                 json.dumps(target, indent=2, ensure_ascii=False) + "\n")
 
 
-def roda(motor, raiz, home, dry=False, only="teste"):
+def roda(motor, raiz, home, dry=False, only="teste", perfil=None):
     if motor == "py":
         cmd = [sys.executable, os.path.join(ROOT, "lib", "apply_targets.py"),
                "--root", raiz, "--scope", "user", "--only", only,
                "--home", home] + (["--dry-run"] if dry else [])
+        if perfil:
+            cmd += ["--policy-profile", perfil]
     else:
         cmd = [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass",
                "-File", os.path.join(ROOT, "lib", "ApplyTargets.ps1"),
                "-Root", raiz, "-Scope", "user", "-Only", only,
                "-TargetHome", home] + (["-DryRun"] if dry else [])
+        if perfil:
+            cmd += ["-PolicyProfile", perfil]
     r = subprocess.run(cmd, capture_output=True, text=True)
     caminho = os.path.join(home, "target.md")
     conteudo = None
@@ -295,6 +299,100 @@ def cenario_fragmento():
     chk(estados["py"] == estados["ps"], "append_if_selected: both engines write the SAME bytes")
 
 
+PERFIL_PAYLOAD = {"permissions": {
+    "lock": True,
+    "deny": ["Bash(rm:*)"],
+    "ask": ["Bash(curl:*)", "Bash(git push:*)"],
+    "allow": ["Bash(git status:*)", "Bash(npm run:*)", "Bash(npm test:*)"]}}
+PERFIL_PATCH = {
+    "strict": {"remove": {"permissions.allow": ["Bash(npm run:*)", "Bash(npm test:*)"],
+                          "permissions.ask": ["Bash(curl:*)"]},
+               "add": {"permissions.ask": ["Bash(npm run:*)", "Bash(npm test:*)"],
+                       "permissions.deny": ["Bash(curl:*)"]}},
+    "developer": {"set": {"permissions.lock": False}},
+}
+
+
+def _monta_perfil(raiz, patch):
+    monta_raiz(raiz, False)
+    alvo_json = os.path.join(raiz, "targets", "teste.json")
+    d = json.loads(io.open(alvo_json, encoding="utf-8").read())
+    d["files"] = [
+        {"dest": {k: "${HOME}/managed.json" for k in ("windows", "linux", "darwin")},
+         "format": "json", "strategy": "overwrite",
+         "payload": PERFIL_PAYLOAD, "profile_patch": patch},
+        {"dest": {k: "${HOME}/user.json" for k in ("windows", "linux", "darwin")},
+         "format": "json", "strategy": "merge-permission-lists",
+         "list_parent": "permissions", "lists": ["deny", "ask", "allow"],
+         "payload": {"permissions": {k: v for k, v in PERFIL_PAYLOAD["permissions"].items()
+                                     if k != "lock"}},
+         "profile_patch": {"strict": patch["strict"]}},
+    ]
+    io.open(alvo_json, "w", encoding="utf-8", newline="\n").write(
+        json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+
+
+def cenario_perfil():
+    """profile_patch: each profile writes the expected lists, the same bytes in both engines."""
+    esperado = {
+        "balanced": (PERFIL_PAYLOAD["permissions"]["allow"], PERFIL_PAYLOAD["permissions"]["ask"],
+                     ["Bash(rm:*)"], True),
+        "strict": (["Bash(git status:*)"],
+                   ["Bash(git push:*)", "Bash(npm run:*)", "Bash(npm test:*)"],
+                   ["Bash(rm:*)", "Bash(curl:*)"], True),
+        "developer": (PERFIL_PAYLOAD["permissions"]["allow"], PERFIL_PAYLOAD["permissions"]["ask"],
+                      ["Bash(rm:*)"], False),
+    }
+    bytes_por_motor = {}
+    for motor in ("py", "ps"):
+        bytes_por_motor[motor] = {}
+        for perfil, (allow, ask, deny, lock) in esperado.items():
+            tmp = tempfile.mkdtemp(dir=TMPDIR)
+            raiz = os.path.join(tmp, "raiz")
+            home = os.path.join(tmp, "home")
+            os.makedirs(raiz)
+            os.makedirs(home)
+            _monta_perfil(raiz, PERFIL_PATCH)
+            _, rc, saida = roda(motor, raiz, home, perfil=perfil)
+            gerenciado = _le_bytes(os.path.join(home, "managed.json"))
+            usuario = _le_bytes(os.path.join(home, "user.json"))
+            dados = json.loads(gerenciado.decode("utf-8")) if gerenciado else {}
+            perm = dados.get("permissions", {})
+            chk(rc == 0 and perm.get("allow") == allow and perm.get("ask") == ask
+                and perm.get("deny") == deny and perm.get("lock") is lock,
+                "profile_patch [%s]: %s lists and lock" % (motor, perfil),
+                "rc=%d got=%r" % (rc, perm))
+            u = json.loads(usuario.decode("utf-8")).get("permissions", {}) if usuario else {}
+            chk(u.get("allow") == allow and u.get("ask") == ask and u.get("deny") == deny,
+                "profile_patch [%s]: %s user lists" % (motor, perfil), "got=%r" % (u,))
+            _, rc2, saida2 = roda(motor, raiz, home, perfil=perfil)
+            chk(rc2 == 0 and "unchanged (content identical)" in saida2,
+                "profile_patch [%s]: %s rerun is unchanged" % (motor, perfil))
+            bytes_por_motor[motor][perfil] = (gerenciado, usuario)
+            shutil.rmtree(tmp, ignore_errors=True)
+    chk(bytes_por_motor["py"] == bytes_por_motor["ps"],
+        "profile_patch: both engines write the SAME bytes for every profile")
+
+    stale_remove = json.loads(json.dumps(PERFIL_PATCH))
+    stale_remove["strict"]["remove"]["permissions.allow"].append("Bash(gone:*)")
+    stale_add = json.loads(json.dumps(PERFIL_PATCH))
+    stale_add["strict"]["add"]["permissions.deny"].append("Bash(rm:*)")
+    casos = [(PERFIL_PATCH, "Strict", 2, None, "unknown profile exits 2"),
+             (stale_remove, "strict", 1, "not in 'permissions.allow'", "stale remove fails closed"),
+             (stale_add, "strict", 1, "already in 'permissions.deny'", "duplicate add fails closed")]
+    for motor in ("py", "ps"):
+        for patch, perfil, rc_esperado, msg, rotulo in casos:
+            tmp = tempfile.mkdtemp(dir=TMPDIR)
+            raiz = os.path.join(tmp, "raiz")
+            home = os.path.join(tmp, "home")
+            os.makedirs(raiz)
+            os.makedirs(home)
+            _monta_perfil(raiz, patch)
+            _, rc, saida = roda(motor, raiz, home, perfil=perfil)
+            chk(rc == rc_esperado and (msg is None or msg in saida) and not os.listdir(home),
+                "profile_patch [%s]: %s and writes nothing" % (motor, rotulo), "rc=%d" % rc)
+            shutil.rmtree(tmp, ignore_errors=True)
+
 ARGS = None
 
 
@@ -345,6 +443,13 @@ def main():
     print("=" * 78)
 
     cenario_fragmento()
+
+    print("")
+    print("=" * 78)
+    print("Behavioral parity: profile_patch")
+    print("=" * 78)
+
+    cenario_perfil()
 
     print("")
     print("RESULT: %d OK, %d FAIL" % (_ok, _fail))

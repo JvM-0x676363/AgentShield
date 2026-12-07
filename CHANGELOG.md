@@ -19,8 +19,13 @@ All notable changes to this project are documented here.
 - Baseline files carry NIST SSDF and OWASP reference headers.
 - Documentation: a WSL runtime runbook for the Codex MCP allowlist, the
   plugin template admission checklist, the uninstall and rollback roadmap, and
-  the design of the `strict`, `balanced`, and `developer` deployment profiles
-  (not implemented).
+  the design of the deployment profiles.
+- Deployment profiles: `-PolicyProfile` / `--policy-profile` selects `strict`,
+  `balanced` (default, unchanged), or `developer`. `strict` asks before
+  `npm run`, `npm test`, and cloud reads, and denies `curl` and `wget`;
+  `developer` lets developers add their own Claude Code allow rules. The
+  applied profile is recorded in `agentshield-profile.json` beside the Claude
+  managed settings, and the detectors check against it.
 
 ## 1.2.0 - 2026-11-30
 

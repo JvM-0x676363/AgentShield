@@ -16,6 +16,7 @@ MARKER="<!-- security-team-block -->"
 DRY_RUN=false
 FORCE=false
 MCP_TEMPLATE="none"
+POLICY_PROFILE="balanced"
 ONLY="all"   # default; overwritten by --only in parse below
 OUTPUT_MODE="Console"
 SKIP_TOOLS=false
@@ -46,13 +47,20 @@ while [[ $# -gt 0 ]]; do
         --only=*)  ONLY="${1#*=}" ;;
         --mcp-template) shift; MCP_TEMPLATE="${1:-}" ;;
         --mcp-template=*) MCP_TEMPLATE="${1#*=}" ;;
+        --policy-profile) shift; POLICY_PROFILE="${1:-}" ;;
+        --policy-profile=*) POLICY_PROFILE="${1#*=}" ;;
         --list-targets) exec "${PY:-python3}" "$SCRIPT_DIR/lib/apply_targets.py" \
                             --root "$SCRIPT_DIR" --list-targets ;;
-        -h|--help) echo "Usage: sudo bash deploy.sh [--dry-run] [--force] [--skip-tools] [--skip-vscode] [--output-mode Console|Json|Quiet] [--only <selectors>] [--mcp-template none|code-quality] [--list-targets] [--experimental-receipt-dir <absolute-dir>]"; exit 0 ;;
+        -h|--help) echo "Usage: sudo bash deploy.sh [--dry-run] [--force] [--skip-tools] [--skip-vscode] [--output-mode Console|Json|Quiet] [--only <selectors>] [--mcp-template none|code-quality] [--policy-profile strict|balanced|developer] [--list-targets] [--experimental-receipt-dir <absolute-dir>]"; exit 0 ;;
         *)         echo "[ERROR] unknown option: $1" >&2; exit 2 ;;
     esac
     shift
 done
+
+case "$POLICY_PROFILE" in
+    strict|balanced|developer) ;;
+    *) echo "--policy-profile must be strict, balanced, or developer" >&2; exit 2 ;;
+esac
 
 case "$MCP_TEMPLATE" in
     none) ;;
@@ -186,7 +194,7 @@ py_json() {
 $DRY_RUN && info "Dry-run mode — no changes will be made\n"
 MODE="apply"; $DRY_RUN && MODE="dry-run"
 echo -e "\n${CYAN}=== AgentShield | fleet deployment ===${NC}"
-info "Execution mode: $MODE; runner=deploy; selected=$ONLY"
+info "Execution mode: $MODE; runner=deploy; selected=$ONLY; profile=$POLICY_PROFILE"
 
 # --- Requires root (except in dry-run) ---
 # Dry-run writes nothing, so requiring root there protected nothing and prevented
@@ -402,7 +410,7 @@ install_for_user() {
         MERGES_SKIPPED=1
         warn "    python3 not found -- AI configuration NOT applied for $username"
     else
-        local apply_args=(--root "$SCRIPT_DIR" --scope user --home "$home" --only "$ONLY")
+        local apply_args=(--root "$SCRIPT_DIR" --scope user --home "$home" --only "$ONLY" --policy-profile "$POLICY_PROFILE")
         $DRY_RUN && apply_args+=(--dry-run)
         [[ -n "$EXPERIMENTAL_RECEIPT_DIR" && "$DRY_RUN" == false ]] && apply_args+=(--receipt-dir "$EXPERIMENTAL_RECEIPT_DIR")
         local apply_rc=0
@@ -585,7 +593,7 @@ sep
 if [[ -n "$PY" ]]; then
     SEL_RC=0
     "$PY" "$SCRIPT_DIR/lib/apply_targets.py" --root "$SCRIPT_DIR" \
-        --scope machine --only "$ONLY" --dry-run >/dev/null 2>&1 || SEL_RC=$?
+        --scope machine --only "$ONLY" --policy-profile "$POLICY_PROFILE" --dry-run >/dev/null 2>&1 || SEL_RC=$?
     if [[ "$SEL_RC" -eq 2 ]]; then
         # Re-run WITHOUT redirection: engine prints valid vocabulary to stdout.
         "$PY" "$SCRIPT_DIR/lib/apply_targets.py" --root "$SCRIPT_DIR" \
@@ -613,7 +621,20 @@ if [[ -z "$PY" ]]; then
     MERGES_SKIPPED=1
     warn "python3 not found -- enforcement layer SKIPPED"
 else
-    MACHINE_ARGS=(--root "$SCRIPT_DIR" --scope machine --only "$ONLY")
+    # A profile change toward fewer controls is logged as a weakening, with
+    # both names, so a fleet move to a laxer profile shows in the deploy log.
+    PROFILE_MARKER="/etc/claude-code/agentshield-profile.json"
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+        PROFILE_MARKER="/Library/Application Support/ClaudeCode/agentshield-profile.json"
+    fi
+    profile_rank() { case "$1" in developer) echo 0 ;; balanced) echo 1 ;; strict) echo 2 ;; *) echo -1 ;; esac; }
+    if [[ -f "$PROFILE_MARKER" ]]; then
+        PREVIOUS_PROFILE="$(sed -n 's/.*"profile"[[:space:]]*:[[:space:]]*"\([a-z]*\)".*/\1/p' "$PROFILE_MARKER" | head -n 1)"
+        if [[ "$(profile_rank "$PREVIOUS_PROFILE")" -gt "$(profile_rank "$POLICY_PROFILE")" ]]; then
+            warn "profile change relaxes controls: $PREVIOUS_PROFILE -> $POLICY_PROFILE"
+        fi
+    fi
+    MACHINE_ARGS=(--root "$SCRIPT_DIR" --scope machine --only "$ONLY" --policy-profile "$POLICY_PROFILE")
     $DRY_RUN && MACHINE_ARGS+=(--dry-run)
     [[ -n "$EXPERIMENTAL_RECEIPT_DIR" && "$DRY_RUN" == false ]] && MACHINE_ARGS+=(--receipt-dir "$EXPERIMENTAL_RECEIPT_DIR")
     # rc 3 = step not requested. Detect by exit code, not by output parsing --
@@ -679,7 +700,7 @@ if [[ "${#TARGET_USERS[@]}" -eq 0 ]]; then
     # the docs state it is ALWAYS the last line, and a rollout grep cannot
     # find nothing on a host that did receive enforcement.
     DRY_FLAG=0; $DRY_RUN && DRY_FLAG=1
-    echo "AGENTSHIELD: DONE ok=0 fail=0 machine=$MACHINE_OK only=$ONLY dry=$DRY_FLAG"
+    echo "AGENTSHIELD: DONE ok=0 fail=0 machine=$MACHINE_OK only=$ONLY dry=$DRY_FLAG profile=$POLICY_PROFILE"
     [[ "$MACHINE_OK" == "0" ]] && exit 1
     exit 0
 fi
@@ -788,13 +809,13 @@ fi
 DRY_FLAG=0; $DRY_RUN && DRY_FLAG=1
 # dry= distinguishes dry-run from real execution: without it, a "machine=1" from
 # dry-run would pass as applied enforcement when grepping a fleet rollout.
-echo "AGENTSHIELD: DONE ok=${#SUCCESS[@]} fail=${#FAILED[@]} machine=$MACHINE_OK only=$ONLY dry=$DRY_FLAG"
+echo "AGENTSHIELD: DONE ok=${#SUCCESS[@]} fail=${#FAILED[@]} machine=$MACHINE_OK only=$ONLY dry=$DRY_FLAG profile=$POLICY_PROFILE"
 
 RESULT_STATUS="success"
 if [[ "${#FAILED[@]}" -gt 0 ]] || [[ "$MACHINE_OK" == "0" ]]; then
     RESULT_STATUS="failed"
 fi
-echo "AGENTSHIELD: RESULT status=$RESULT_STATUS runner=deploy scope=fleet managed=$MACHINE_OK dry_run=$DRY_FLAG selected=$ONLY"
+echo "AGENTSHIELD: RESULT status=$RESULT_STATUS runner=deploy scope=fleet managed=$MACHINE_OK dry_run=$DRY_FLAG selected=$ONLY profile=$POLICY_PROFILE"
 if [[ "$OUTPUT_MODE" != "Console" ]]; then
     DURATION_MS="$(( ($(date +%s) - STARTED_EPOCH) * 1000 ))"
     printf '{"schema_version":1,"event":"result","run_id":"%s","started_at_utc":"%s","duration_ms":%s,"status":"%s","exit_code":%s,"runner":"deploy","scope":"fleet","selected":%s,"managed":%s,"dry_run":%s,"targets":{"ok":%s,"failed":%s},"log_path":%s}\n' \

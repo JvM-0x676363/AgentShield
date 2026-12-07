@@ -234,6 +234,20 @@ for mid, m in sorted(manifests.items()):
                       and os.path.isfile(os.path.join(ROOT, _frag or "")),
                       "%s: fragment exists under policy/" % tag, _frag)
 
+        # profile_patch adjusts a JSON payload per deployment profile.
+        # balanced is the payload as written, so it carries no patch.
+        if "profile_patch" in spec:
+            _pp = spec["profile_patch"]
+            check(isinstance(spec.get("payload"), dict),
+                  "%s: profile_patch only on an inline JSON payload" % tag)
+            check(isinstance(_pp, dict) and _pp and set(_pp) <= {"strict", "developer"},
+                  "%s: profile_patch names only strict and developer" % tag,
+                  sorted(_pp) if isinstance(_pp, dict) else _pp)
+            for _name, _ops in (_pp.items() if isinstance(_pp, dict) else []):
+                check(isinstance(_ops, dict) and _ops and set(_ops) <= {"remove", "add", "set"},
+                      "%s: profile_patch.%s uses remove/add/set" % (tag, _name),
+                      sorted(_ops) if isinstance(_ops, dict) else _ops)
+
         if spec.get("strategy") == "md-block":
             check("marker" in spec, "%s: md-block declares marker" % tag)
         if spec.get("strategy") == "merge-permission-lists":
@@ -972,6 +986,142 @@ for tg in _gerenciados:
 
 check(bool(_gerenciados),
       "targets with allowManagedPermissionRulesOnly exist to verify")
+
+# =============================================================================
+section("5e. Deployment profiles: ordering, superset per profile, developer scope")
+# =============================================================================
+# docs/DEPLOYMENT-PROFILES.md. Each profile is computed with the engine's own
+# apply_profile_patch, so the checks see exactly what would be written.
+sys.path.insert(0, os.path.join(ROOT, "lib"))
+from apply_targets import PROFILES as _PROFILES, TargetError as _TargetError  # noqa: E402
+from apply_targets import apply_profile_patch as _apply_patch  # noqa: E402
+
+check(tuple(_PROFILES) == ("strict", "balanced", "developer"),
+      "engine profiles are strict, balanced, developer", str(_PROFILES))
+
+
+def _perfil_payload(spec, nome):
+    try:
+        return _apply_patch(spec, nome)["payload"], None
+    except _TargetError as exc:
+        return None, str(exc)
+
+
+_specs_perm = []  # (manifest id, scope, tool, spec)
+for _m in manifests.values():
+    for _fl in _m.get("files", []):
+        if isinstance(_fl.get("payload"), dict) and "permissions" in _fl["payload"]:
+            _specs_perm.append((_m["id"], _m.get("scope"), _m.get("tool"), _fl))
+
+for _mid, _scope, _tool, _fl in _specs_perm:
+    _por = {}
+    for _nome in _PROFILES:
+        _pay, _erro = _perfil_payload(_fl, _nome)
+        check(_pay is not None, "%s: %s patch applies cleanly" % (_mid, _nome), _erro or "")
+        _por[_nome] = (_pay or {}).get("permissions", {})
+    _b, _st, _dv = _por["balanced"], _por["strict"], _por["developer"]
+    _lst = lambda d, k: set(d.get(k, []))  # noqa: E731
+    check(_lst(_st, "deny") >= _lst(_b, "deny"),
+          "%s: strict deny keeps every balanced deny" % _mid,
+          sorted(_lst(_b, "deny") - _lst(_st, "deny"))[:3])
+    check(_lst(_st, "ask") | _lst(_st, "deny") >= _lst(_b, "ask"),
+          "%s: strict keeps every balanced ask in ask or deny" % _mid,
+          sorted(_lst(_b, "ask") - _lst(_st, "ask") - _lst(_st, "deny"))[:3])
+    check(_lst(_st, "allow") <= _lst(_b, "allow"),
+          "%s: strict allows nothing balanced does not" % _mid,
+          sorted(_lst(_st, "allow") - _lst(_b, "allow"))[:3])
+    for _k in ("deny", "ask", "allow"):
+        check(_dv.get(_k) == _b.get(_k),
+              "%s: developer %s list equals balanced" % (_mid, _k))
+    _extra = sorted(k for k in set(_b) | set(_dv)
+                    if k not in ("deny", "ask", "allow") and _b.get(k) != _dv.get(k))
+    check(_extra in ([], ["allowManagedPermissionRulesOnly"]),
+          "%s: developer changes only allowManagedPermissionRulesOnly" % _mid, _extra)
+    for _k in ("disableBypassPermissionsMode",):
+        if _k in _b:
+            check(all(_por[n].get(_k) == _b[_k] for n in _PROFILES),
+                  "%s: %s identical in every profile" % (_mid, _k))
+    if _scope == "machine" and "allowManagedPermissionRulesOnly" in _b:
+        check(_b.get("allowManagedPermissionRulesOnly") is True
+              and _st.get("allowManagedPermissionRulesOnly") is True
+              and _dv.get("allowManagedPermissionRulesOnly") is False,
+              "%s: rules lock is on in strict and balanced, off only in developer" % _mid)
+
+# The managed deny/ask lists stay a superset of the user lists in each profile.
+for _mid, _scope, _tool, _fl in _specs_perm:
+    if _scope != "machine":
+        continue
+    for _umid, _uscope, _utool, _ufl in _specs_perm:
+        if _uscope != "user" or _utool != _tool:
+            continue
+        for _nome in _PROFILES:
+            _mg = (_perfil_payload(_fl, _nome)[0] or {}).get("permissions", {})
+            _us = (_perfil_payload(_ufl, _nome)[0] or {}).get("permissions", {})
+            for _k in ("deny", "ask"):
+                _faltam = sorted(set(_us.get(_k, [])) - set(_mg.get(_k, [])))
+                check(not _faltam, "%s covers %s.%s in %s" % (_mid, _umid, _k, _nome),
+                      ", ".join(_faltam[:3]))
+
+# Settings outside the permission block are identical in every profile.
+for _m in manifests.values():
+    for _fl in _m.get("files", []):
+        _pay = _fl.get("payload")
+        if not (isinstance(_pay, dict) and "allowManagedHooksOnly" in _pay):
+            continue
+        check(all((_perfil_payload(_fl, n)[0] or {}).get("allowManagedHooksOnly") is True
+                  for n in _PROFILES),
+              "%s: allowManagedHooksOnly true in every profile" % _m["id"])
+
+# Codex has no rules lock and its requirements accept no allow: profile-independent.
+for _m in manifests.values():
+    if _m.get("tool") == "codex-cli" or _m["id"].startswith("codex"):
+        check(not any("profile_patch" in _fl for _fl in _m.get("files", [])),
+              "%s: Codex manifest has no profile_patch" % _m["id"])
+
+# The marker records the profile and is the only other patched payload.
+_marcadores = [(_m["id"], _fl) for _m in manifests.values() for _fl in _m.get("files", [])
+               if all(str(d).endswith("/agentshield-profile.json")
+                      for d in _fl.get("dest", {}).values()) and _fl.get("dest")]
+check(len(_marcadores) == 1 and _marcadores[0][0] == "claude-managed",
+      "claude-managed writes the single profile marker",
+      [m for m, _ in _marcadores])
+for _mid, _fl in _marcadores:
+    check(all((_perfil_payload(_fl, n)[0] or {}) == {"profile": n} for n in _PROFILES),
+          "%s: marker payload names the applied profile" % _mid)
+for _m in manifests.values():
+    for _fl in _m.get("files", []):
+        if "profile_patch" in _fl and not ("permissions" in (_fl.get("payload") or {})
+                                           or (_m["id"], _fl) in _marcadores):
+            check(False, "%s: profile_patch only on permissions or the marker" % _m["id"])
+
+# Entry points pass the profile to every engine call that writes.
+_ep = {
+    "scripts/windows/install.ps1": [r"\$machineArgs = @\{[^}]*PolicyProfile = \$PolicyProfile",
+                                    r"\$applyArgs = @\{[^}]*PolicyProfile = \$PolicyProfile"],
+    "scripts/windows/deploy.ps1": [r"\$machineArgs = @\{[^}]*PolicyProfile = \$PolicyProfile",
+                                   r"\$userApplyArgs = @\{[^}]*PolicyProfile = \$PolicyProfile"],
+    "scripts/unix/install.sh": [r'MACHINE_ARGS=\([^)]*--policy-profile "\$POLICY_PROFILE"',
+                                r'APPLY_ARGS=\([^)]*--policy-profile "\$POLICY_PROFILE"'],
+    "scripts/unix/deploy.sh": [r'MACHINE_ARGS=\([^)]*--policy-profile "\$POLICY_PROFILE"',
+                               r'apply_args=\([^)]*--policy-profile "\$POLICY_PROFILE"'],
+}
+for _rel, _pads in _ep.items():
+    _txt = read(_rel)
+    for _pad in _pads:
+        check(re.search(_pad, _txt) is not None,
+              "%s passes the profile: %s" % (_rel, _pad.split("=")[0].strip("\\$ ")))
+for _rel in ("scripts/windows/install.ps1", "scripts/windows/deploy.ps1"):
+    _txt = read(_rel)
+    _i = _txt.find("-cnotcontains $PolicyProfile")
+    check(_i != -1 and "exit 2" in _txt[_i:_i + 200]
+          and _i < _txt.find("$ScriptLocation ="),
+          "%s rejects an unknown profile with exit 2 before any work" % _rel)
+for _rel in ("scripts/unix/install.sh", "scripts/unix/deploy.sh"):
+    _txt = read(_rel)
+    _i = _txt.find('case "$POLICY_PROFILE" in')
+    check(_i != -1 and "exit 2" in _txt[_i:_i + 200]
+          and _i < _txt.find('case "$MCP_TEMPLATE" in'),
+          "%s rejects an unknown profile with exit 2 before any work" % _rel)
 
 # =============================================================================
 section("6. Guidelines: compact runtime and synchronized Claude runtime rule")
