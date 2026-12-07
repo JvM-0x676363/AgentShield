@@ -2,17 +2,27 @@
 
 All notable changes to this project are documented here.
 
-## Unreleased
+## 1.3.0 - 2026-12-07
 
+Upgrade note: on Windows, Antigravity CLI rules change form, so re-run the
+installer or deploy with this release. Fleets that pass no profile keep
+`balanced`, which is unchanged.
+
+- Deployment profiles: `-PolicyProfile` / `--policy-profile` selects `strict`,
+  `balanced` (default, unchanged), or `developer`. `strict` asks before
+  `npm run`, `npm test`, and cloud reads, and denies `curl` and `wget`;
+  `developer` lets developers add their own Claude Code allow rules. The
+  applied profile is recorded in `agentshield-profile.json` beside the Claude
+  managed settings, and the detectors check against it.
+- On Windows, the Antigravity command rules are now written as full-line
+  regex (`command(regex:curl( .*)?)`), through the new manifest field
+  `command_regex_by_os`. The Antigravity CLI matches whole lines in Windows
+  shells, so the earlier prefix rules did not stop commands with arguments
+  there. Verified with Antigravity CLI 1.5.25: `curl` is refused and
+  `npm run` asks under `strict`.
 - Antigravity permissions are documented as CLI-only. The Antigravity app does
   not read `~/.gemini/antigravity-cli/settings.json`: app 2.38.0 ran a denied
   `curl`. `vendor-antigravity.md` now gives the manual app setup.
-- Documented that the Antigravity CLI on Windows matches command rules against
-  the whole line, so prefix rules do not stop commands with arguments there.
-- On Windows, the Antigravity command rules are now written as full-line
-  regex (`command(regex:curl( .*)?)`), through the new manifest field
-  `command_regex_by_os`. Verified with Antigravity CLI 1.5.25: `curl` is
-  refused and `npm run` asks under `strict`.
 - The opt-in `code-quality` MCP template now covers Codex. It adds `semgrep` to
   the managed MCP allowlist in `requirements.toml` and, on Linux and macOS,
   defines the server in `managed_config.toml`. On Windows the developer
@@ -27,14 +37,8 @@ All notable changes to this project are documented here.
   Claude Code.
 - Baseline files carry NIST SSDF and OWASP reference headers.
 - Documentation: a WSL runtime runbook for the Codex MCP allowlist, the
-  plugin template admission checklist, the uninstall and rollback roadmap, and
-  the design of the deployment profiles.
-- Deployment profiles: `-PolicyProfile` / `--policy-profile` selects `strict`,
-  `balanced` (default, unchanged), or `developer`. `strict` asks before
-  `npm run`, `npm test`, and cloud reads, and denies `curl` and `wget`;
-  `developer` lets developers add their own Claude Code allow rules. The
-  applied profile is recorded in `agentshield-profile.json` beside the Claude
-  managed settings, and the detectors check against it.
+  deployment profile design and runtime test procedure, the plugin template
+  admission checklist, and the uninstall and rollback roadmap.
 
 ## 1.2.0 - 2026-11-30
 
