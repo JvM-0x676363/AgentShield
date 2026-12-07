@@ -53,8 +53,8 @@ Strict moves these from `allow` to `ask`:
 
 Strict moves `Bash(curl:*)` and `Bash(wget:*)` from `ask` to `deny`. In
 `balanced` the egress path takes one approval; in `strict` it is closed. This
-matches Codex, which already forbids both, and Antigravity, which already
-denies them.
+matches Codex, which already forbids both, and the Antigravity CLI settings,
+which already deny them.
 
 What `developer` changes: with `allowManagedPermissionRulesOnly` set to
 `false`, Claude Code also reads permission rules from user, project, and local
@@ -67,7 +67,11 @@ managed file.
 What `developer` does not change: the deny and ask lists, hook control,
 the managed status line, and the guidance files.
 
-### Antigravity (user scope)
+### Antigravity CLI (user scope)
+
+These rules reach the Antigravity CLI only. The Antigravity app does not read
+`~/.gemini/antigravity-cli/settings.json`, so no profile changes the app; see
+`policy/vendor-antigravity.md` for the manual setup.
 
 | Control | `strict` | `balanced` | `developer` |
 |---|---|---|---|
@@ -75,8 +79,8 @@ the managed status line, and the guidance files.
 | `ask` list | balanced + `command(npm run)`, `command(npm test)` | baseline | baseline |
 | `toolPermission`, sandbox, workspace limits | unchanged | baseline | unchanged |
 
-Antigravity already denies `curl` and `wget`, and it has no cloud reads in
-`allow`. Antigravity has no managed layer, so `developer` has nothing to
+The Antigravity CLI settings already deny `curl` and `wget`, and they have
+no cloud reads in `allow`. Antigravity has no managed layer, so `developer` has nothing to
 unlock, and it is identical to `balanced` here.
 
 ### Codex CLI
@@ -179,7 +183,93 @@ Still to record, with the client version:
 - **Claude Code, `developer`:** a user `allow` rule stops the prompt for an
   unmatched command but not for a managed `ask` command.
 - **Claude Code, `strict`:** `curl` is refused, and `npm run` prompts.
-- **Antigravity, `strict`:** `npm run` prompts.
+- **Antigravity CLI, `strict`:** `npm run` prompts. Blocked on Windows until
+  the Windows payload uses full-line regex rules: CLI 1.5.25 ran
+  `npm run probe` and `curl --version` without a prompt, because the prefix
+  rules do not match a command with arguments there (see
+  `policy/vendor-antigravity.md`). Test it on Linux or macOS, or after that
+  fix.
+
+The Antigravity app is out of scope: on 7 December 2026, app 2.38.0 ran
+`curl --version` even with `command(regex:curl( .*)?)` in deny, a rule the CLI
+honored, because the app does not read the CLI settings file. Claude Code
+2.1.337 under `strict` matched the expected results in step 1: `curl
+--version` was refused by the managed deny rule, and `npm run probe` and
+`npm test` asked for approval.
+
+### Test procedure (Windows)
+
+Run from the repository root in an elevated PowerShell. Every install below
+keeps `-McpTemplate code-quality`; drop it if the machine was installed
+without the template. Managed settings are read when a session starts, so
+open a **new** Claude Code session after each install. Run the probes in the
+default permission mode, not auto or bypass: auto mode may run an unmatched
+command without asking, which would hide the result of step 3.
+
+**0. Record the versions and create the probe project.**
+
+```powershell
+claude --version
+$probe = Join-Path $env:TEMP "agentshield-profile-probe"
+New-Item -ItemType Directory -Force $probe | Out-Null
+Set-Content -Encoding ascii (Join-Path $probe "package.json") '{"name":"probe","version":"1.0.0","scripts":{"probe":"node -e \"console.log(1)\"","test":"node -e \"console.log(2)\""}}'
+```
+
+Record the Antigravity CLI version with `agy --version`.
+
+**1. Claude Code and Antigravity, `strict`.**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\install.ps1 -PolicyProfile strict -McpTemplate code-quality
+powershell -NoProfile -File .\scripts\windows\Test-AgentShieldManaged.ps1 -OutputMode Json
+```
+
+The detector must report `"profile":"strict"` with no failed check. In a new
+Claude Code session opened in the probe folder, ask it to run each command:
+
+| Command | Expected |
+|---|---|
+| `curl --version` | Refused by a deny rule; no approval prompt is offered |
+| `npm run probe` | Approval prompt |
+| `npm test` | Approval prompt |
+
+Start the Antigravity CLI in the probe folder (`agy`, in the default
+permission mode) and ask it to run `npm run probe`. Expected: an approval
+request. Do not use the Antigravity app here: it does not read these rules.
+
+**2. Control, `balanced`.** Reinstall with `-PolicyProfile balanced`, open new
+sessions, and repeat. Expected: `curl --version` prompts instead of being
+refused, and `npm run probe` runs without a prompt in Claude Code and in the
+Antigravity CLI. This shows
+the step 1 result comes from the profile.
+
+**3. Claude Code, `developer`.** Add two rules to the `allow` list of your own
+`~/.claude/settings.json`: `Bash(hostname:*)`, which no managed rule matches,
+and `Bash(curl:*)`, which the managed `ask` list matches.
+
+1. Still on `balanced`, open a new session and ask it to run `hostname` and
+   `curl --version`. Expected: both prompt, because the managed lock ignores
+   the user allow rules.
+2. Reinstall with `-PolicyProfile developer`, confirm the detector reports
+   `"profile":"developer"`, and open a new session.
+3. Ask again. Expected: `hostname` runs without a prompt, and
+   `curl --version` still prompts, because the managed `ask` wins over a user
+   `allow`.
+
+**4. Restore.** Remove the two test rules from `~/.claude/settings.json`,
+reinstall with `-PolicyProfile balanced`, confirm the detector reports
+`"profile":"balanced"`, and delete the probe folder.
+
+The `strict` install in step 1 also adds `npm run` and `npm test` to the
+`ask` list of `~/.claude/settings.json` and of the Antigravity CLI settings. The
+user-scope merge never removes rules, so they stay there after step 4. That
+is the documented behavior (see "User scope keeps rules it already has"). Remove
+them by hand if you want the user files back to `balanced`.
+
+Record for each step: the date, the client versions, the detector's
+`profile`, and the observed result next to the expected one. A result that
+differs from the table is a finding to fix before this section is marked
+done.
 
 ## Per-user profiles
 

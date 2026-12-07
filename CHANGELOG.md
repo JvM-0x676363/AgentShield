@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Antigravity permissions are documented as CLI-only. The Antigravity app does
+  not read `~/.gemini/antigravity-cli/settings.json`: app 2.38.0 ran a denied
+  `curl`. `vendor-antigravity.md` now gives the manual app setup.
+- Documented that the Antigravity CLI on Windows matches command rules against
+  the whole line, so the current prefix rules do not stop commands with
+  arguments there. The fix is planned separately.
 - The opt-in `code-quality` MCP template now covers Codex. It adds `semgrep` to
   the managed MCP allowlist in `requirements.toml` and, on Linux and macOS,
   defines the server in `managed_config.toml`. On Windows the developer

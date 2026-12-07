@@ -147,6 +147,24 @@ can override a specific permission.
 
    Do not work around them by changing global Codex configuration by hand.
 
+2b. **Antigravity app coverage: finding, 7 December 2026.** The app (IDE)
+   does not read `~/.gemini/antigravity-cli/settings.json`; app 2.38.0 ran
+   `curl --version`, which that file denies in every profile. The official
+   documentation places the app's permissions in its settings UI and names no
+   file or managed layer for them. The permissions, sandbox, and workspace
+   keys therefore reach the CLI only, and `policy/vendor-antigravity.md`
+   gives the manual app setup. Still open: whether the app reads
+   `~/.gemini/GEMINI.md` and `~/.gemini/config/mcp_config.json`. Revisit if
+   Antigravity documents a settings file or an admin layer for the app.
+2c. **Antigravity CLI on Windows: finding, 7 December 2026.** In Windows
+   shells the CLI matches command rules against the whole line (CLI 1.5.8+),
+   so the prefix rules in `targets/antigravity.json` do not catch commands
+   with arguments: CLI 1.5.25 ran `curl --version` despite `command(curl)` in
+   deny, and refused it with `command(regex:curl( .*)?)`. Fix planned: a
+   Windows payload with full-line regex rules, a Windows variant of the
+   `strict` patch, and a validator check that rejects prefix command rules in
+   that payload.
+
 ### Product evolution
 
 3. **Deployment profiles: implemented.** `-PolicyProfile` / `--policy-profile`
