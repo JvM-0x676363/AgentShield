@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+- The opt-in `code-quality` MCP template now covers Codex. It adds `semgrep` to
+  the managed MCP allowlist in `requirements.toml` and, on Linux and macOS,
+  defines the server in `managed_config.toml`. On Windows the developer
+  registers it with `codex mcp add semgrep -- semgrep mcp`. Without the
+  template the Codex allowlist stays empty. Verified with Codex 0.174.0.
+- Re-running the installer leaves identical files and their backups alone,
+  and reports them as unchanged.
+- The Windows installer console output shows the engine plan again.
+- In staged mode, the pre-commit scan checks only staged IaC, read from the
+  index. The hook probes for a working Python before running the scan.
+- Antigravity allows `npm audit` and asks for `npm audit fix`, matching
+  Claude Code.
+- Baseline files carry NIST SSDF and OWASP reference headers.
+- Documentation: a WSL runtime runbook for the Codex MCP allowlist, the
+  plugin template admission checklist, the uninstall and rollback roadmap, and
+  the design of the `strict`, `balanced`, and `developer` deployment profiles
+  (not implemented).
+
 ## 1.2.0 - 2026-11-30
 
 - Added the opt-in `code-quality` MCP template for Claude Code, Claude Desktop
