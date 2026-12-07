@@ -182,12 +182,10 @@ pull request.
    "Normative references in files". `core-runtime.md` must stay under the
    validator's 4,000-character limit, and the Claude runtime rule must be
    regenerated.
-10. **Rollback roadmap.** `docs/roadmap.md` on `main` has no uninstall or
-    rollback section. The draft defined acceptance criteria: separating
-    uninstall from rollback, bounded per-run state, conflict reporting instead
-    of overwriting user edits, and testing across platforms, users, and WSL.
-    Update it to reflect the receipt coverage that `main` already documents in
-    `docs/SCRIPT-REFERENCE.md` before publishing.
+10. **Rollback roadmap: done.** `docs/roadmap.md` now has a "Cross-platform
+    uninstall and rollback" section. It points to the receipt coverage in
+    `docs/SCRIPT-REFERENCE.md` instead of repeating it, and keeps the draft's
+    acceptance criteria.
 11. **Plugin template admission checklist.** Expand item 4 with the drafted
     criteria: an official or reviewed source, a pinned version or digest, a
     capability inventory, minimum permissions, a dry-run and rollback path,
