@@ -377,6 +377,20 @@ function Expand-PathToken {
     return $out
 }
 
+# True when Path already holds exactly the bytes Write-Utf8NoBom would write.
+# Rewriting an identical file still replaced its .bak, so a second rerun
+# overwrote a backup that held a user's edit with a copy of the payload.
+function Test-SameContent {
+    param([string]$Path, [string]$Content)
+    $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if ($null -eq $item -or $item.PSIsContainer -or
+        ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $false }
+    $expected = ([Text.UTF8Encoding]::new($false)).GetBytes(($Content -replace "`r`n", "`n"))
+    if ($item.Length -ne $expected.Length) { return $false }
+    $actual = [IO.File]::ReadAllBytes($Path)
+    return ([Convert]::ToBase64String($actual) -ceq [Convert]::ToBase64String($expected))
+}
+
 function Backup-File {
     param([string]$Path, [bool]$Dry)
     if (-not (Test-Path $Path)) { return }
@@ -450,6 +464,8 @@ function Invoke-Overwrite {
     } else {
         $content = ConvertTo-JsonText (ConvertTo-OrderedHashtable $Spec.payload)
     }
+
+    if (Test-SameContent -Path $Dst -Content $content) { return "unchanged (content identical)" }
 
     $doBackup = $true
     if ($Spec.PSObject.Properties.Name -contains "backup") { $doBackup = [bool]$Spec.backup }
@@ -767,7 +783,8 @@ function Invoke-MdBlock {
             $end = $second + $marker.Length
             $head = $existing.Substring(0, $first).TrimEnd("`r", "`n")
             $tail = $existing.Substring($end).TrimStart("`r", "`n")
-            $content = "$head`n`n$block$tail"
+            if ($head) { $content = "$head`n`n$block$tail" } else { $content = "$block$tail" }
+            if (Test-SameContent -Path $Dst -Content $content) { return "unchanged (content identical)" }
             Write-OrPreview -Path $Dst -Content $content -Dry $Dry -Verbo "would update block in"
             return "block updated"
         }

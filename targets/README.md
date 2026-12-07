@@ -45,13 +45,13 @@ deployment risk.
 | `payload_file` | Literal content from a file in `policy/`. |
 | `payload_file_by_os` | OS-specific payload file map. |
 | `compose` | `policy/` paths concatenated for Markdown. |
-| `backup` | Creates `.bak` before modification when applicable. |
+| `backup` | Creates `.bak` before modification when applicable. A rerun that would write identical bytes changes nothing, so the backup of a user edit survives. |
 
 ## Strategies
 
 | Strategy | Behavior |
 |---|---|
-| `overwrite` | Replaces a file owned entirely by AgentShield. |
+| `overwrite` | Replaces a file owned entirely by AgentShield. Skips the write, backup and receipt when the file already holds the payload. |
 | `merge-permission-lists` | Merges `deny`/`ask`/`allow` arrays under the configured key. |
 | `merge-mcp` | Merges only the MCP server key. |
 | `merge-missing-keys` | Adds missing keys without overwriting user values. |

@@ -208,6 +208,21 @@ def load_json_tolerant(path, tolerate_jsonc):
         raise TargetError(f"invalid JSON in {path}: {e}")
 
 
+def same_content(path, content):
+    """True when path already holds exactly the bytes write_text would write.
+
+    Rewriting an identical file still replaced its .bak, so a second rerun
+    overwrote a backup that held a user's edit with a copy of the payload.
+    """
+    if not os.path.isfile(path) or os.path.islink(path):
+        return False
+    try:
+        with open(path, "rb") as f:
+            return f.read() == content.encode("utf-8")
+    except OSError:
+        return False
+
+
 def backup(path, dry_run):
     if not os.path.exists(path):
         return
@@ -236,6 +251,8 @@ def strat_overwrite(spec, dst, root, dry_run):
     else:
         content = dump_json(spec["payload"])
 
+    if same_content(dst, content):
+        return "unchanged (content identical)"
     if spec.get("backup", True):
         backup(dst, dry_run)
     write_text(dst, content, dry_run)
@@ -454,7 +471,10 @@ def strat_md_block(spec, dst, root, dry_run):
         rest = existing[first + len(marker):]
         if marker in rest:
             end = first + len(marker) + rest.index(marker) + len(marker)
-            content = existing[:first].rstrip("\n") + "\n\n" + block + existing[end:].lstrip("\n")
+            head = existing[:first].rstrip("\n")
+            content = (head + "\n\n" if head else "") + block + existing[end:].lstrip("\n")
+            if same_content(dst, content):
+                return "unchanged (content identical)"
             write_text(dst, content, dry_run)
             return "block updated"
         warn(f"  unclosed opening marker in {os.path.basename(dst)} -- appending new block")
