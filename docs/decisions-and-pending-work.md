@@ -163,10 +163,12 @@ can override a specific permission.
    selects `strict`, `balanced` (default), or `developer`, as defined in
    [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md). `developer` is allowed on
    hosts where the developer is a local administrator: AgentShield serves both
-   individual developers and companies. Released in v1.3.0. Runtime
-   evidence: `strict` is verified on Windows in Claude Code 2.1.337 and the
-   Antigravity CLI 1.5.25; the `balanced` control, `developer`, and the
-   restore steps of the procedure are still pending.
+   individual developers and companies. Released in v1.3.0; the rules lock
+   that `strict` and `balanced` rely on works from v1.3.1. Runtime evidence
+   on Windows: all four steps of the procedure pass in Claude Code 2.1.337,
+   and `strict` passes in the Antigravity CLI 1.5.25. Still open: Linux and
+   macOS runs, and the Antigravity finding that a rule in both `ask` and
+   `allow` runs without a prompt.
 4. **Plugin templates:** keep plugins disabled by default. Create
    `PluginTemplate` only for an integration that meets every point below:
    - **Source:** the vendor's official distribution or source reviewed in

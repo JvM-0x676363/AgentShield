@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.1 - 2026-12-07
+
+Upgrade note: re-run the installer or deploy with this release on every host
+with Claude Code managed settings. Until then, the rules lock stays off.
+
 - **Fixed: the Claude Code rules lock was never active.** AgentShield wrote
   `allowManagedPermissionRulesOnly` inside `permissions` in
   `managed-settings.json`; Claude Code reads it only at the top level and
@@ -16,6 +21,10 @@ All notable changes to this project are documented here.
 - `verify-install.py` no longer reports `allowNonWorkspaceAccess` as missing
   on Antigravity: the CLI drops the key while it is `false`, the documented
   default. The new manifest field `omitted_at_zero` records that.
+- Documentation: runtime evidence for the deployment profiles on Windows.
+  With Claude Code 2.1.337, `/status` reports "Managed settings only" under
+  `balanced`, and `developer` honors user rules while the managed `ask` still
+  wins over a user `allow`.
 
 ## 1.3.0 - 2026-12-07
 
