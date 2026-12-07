@@ -47,7 +47,9 @@ def admin_status():
     if not isinstance(data, dict):
         return "?"
     perms = data.get("permissions", {})
-    if perms.get("allowManagedPermissionRulesOnly") and \
+    # allowManagedPermissionRulesOnly is a top-level key; Claude Code ignores
+    # it inside permissions.
+    if data.get("allowManagedPermissionRulesOnly") is True and \
             perms.get("disableBypassPermissionsMode") == "disable":
         return "on"
     return "partial"

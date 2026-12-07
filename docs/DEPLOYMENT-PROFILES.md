@@ -200,6 +200,14 @@ honored, because the app does not read the CLI settings file. Claude Code
 --version` was refused by the managed deny rule, and `npm run probe` and
 `npm test` asked for approval.
 
+The `balanced` control in step 2 found that the rules lock was never on.
+Claude Code 2.1.337 refused `curl --version` citing "rule from user
+settings": a deny left in `~/.claude/settings.json` by the earlier `strict`
+run, which the lock should have dropped. AgentShield wrote
+`allowManagedPermissionRulesOnly` inside `permissions`, where Claude Code
+ignores it; the documented key is top-level. Fixed in v1.3.1. Steps 2 and 3
+need to run again on that release.
+
 ### Test procedure (Windows)
 
 Run from the repository root in an elevated PowerShell. Every install below

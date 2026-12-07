@@ -80,7 +80,8 @@ Test-Identical "claude_statusline" (Join-Path $Root "statusline\security-status.
 # The installer records the deployment profile beside the managed settings.
 # A missing marker means balanced (installs older than the profiles). Only
 # developer turns allowManagedPermissionRulesOnly off; an unknown value fails
-# both checks. Returns the profile it verified against.
+# both checks. The lock is a top-level key: Claude Code ignores it inside
+# permissions, so a file with only the nested copy fails. Returns the profile it verified against.
 function Test-ClaudeManagedSettings {
     param([string]$MarkerPath, [string]$SettingsPath)
     $deployed = "balanced"
@@ -95,7 +96,7 @@ function Test-ClaudeManagedSettings {
         try {
             $settings = Get-Content -LiteralPath $SettingsPath -Raw | ConvertFrom-Json
             $settingsOk = $settings.permissions.disableBypassPermissionsMode -eq "disable" -and
-                $settings.permissions.allowManagedPermissionRulesOnly -eq ($deployed -ne "developer") -and
+                $settings.allowManagedPermissionRulesOnly -eq ($deployed -ne "developer") -and
                 $settings.allowManagedHooksOnly -eq $true
         } catch { $settingsOk = $false }
     }

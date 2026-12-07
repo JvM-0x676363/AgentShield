@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Fixed: the Claude Code rules lock was never active.** AgentShield wrote
+  `allowManagedPermissionRulesOnly` inside `permissions` in
+  `managed-settings.json`; Claude Code reads it only at the top level and
+  ignored the nested copy silently. Developers could therefore add their own
+  allow, ask, and deny rules under every profile. The key is now top-level,
+  and the detector, status line, and validator check it there and reject a
+  nested copy. Upgrade note: under `strict` and `balanced`, rules in user,
+  project, and local settings now stop applying, as documented; use
+  `developer` to keep them.
 - `verify-install.py` no longer reports `allowNonWorkspaceAccess` as missing
   on Antigravity: the CLI drops the key while it is `false`, the documented
   default. The new manifest field `omitted_at_zero` records that.
