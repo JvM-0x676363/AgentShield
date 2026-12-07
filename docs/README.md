@@ -11,6 +11,7 @@
 | [PLATFORMS.md](PLATFORMS.md) | Platform support and known limitations |
 | [GIT-GATE-TUNING.md](GIT-GATE-TUNING.md) | Git approval decisions and remaining gates |
 | [WINDOWS-SANDBOX.md](WINDOWS-SANDBOX.md) | Windows Codex sandbox incident record |
+| [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md) | Design of the strict, balanced, and developer profiles (not implemented) |
 | [roadmap.md](roadmap.md) | Planned improvements that are not active controls |
 | [BENCHMARK-RUNNER-CONTRACT.md](BENCHMARK-RUNNER-CONTRACT.md) | Isolation requirements for future benchmark automation |
 | [pt-BR/README.md](pt-BR/README.md) | Detailed Portuguese reference guide |

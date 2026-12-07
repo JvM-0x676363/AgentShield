@@ -141,8 +141,12 @@ can override a specific permission.
 
 ### Product evolution
 
-3. **Deployment profiles:** implement `strict`, `balanced`, and `developer`
-   only after their privilege differences are defined, tested, and documented.
+3. **Deployment profiles:** privilege differences defined in
+   [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md): `balanced` is the current
+   baseline and the default; `strict` moves `npm run`/`npm test` and the cloud
+   reads to ask and denies `curl`/`wget`; `developer` only drops
+   `allowManagedPermissionRulesOnly`. Codex is identical in all three.
+   Implementation, validator invariants, and runtime evidence are pending.
 4. **Plugin templates:** keep plugins disabled by default. Create
    `PluginTemplate` only for an integration that meets every point below:
    - **Source:** the vendor's official distribution or source reviewed in
