@@ -392,10 +392,43 @@ def _union(existing, new):
     return out
 
 
+def stricter_list_order(spec):
+    """Validated `stricter_list_wins`: list names, strictest first, or []."""
+    order = spec.get("stricter_list_wins")
+    if order is None:
+        return []
+    if (not isinstance(order, list) or len(order) < 2 or
+            any(not isinstance(n, str) or n not in spec["lists"] for n in order) or
+            len(set(order)) != len(order)):
+        raise TargetError("stricter_list_wins must name at least two distinct entries of 'lists'")
+    return order
+
+
+def remove_stricter_duplicates(block, order):
+    """Drop from each list the rules a stricter list holds; return how many.
+
+    Some clients let an allow rule win over an identical ask rule, so a rule
+    must sit only in the strictest list that names it.
+    """
+    removed = 0
+    stricter = set()
+    for name in order:
+        current = block.get(name)
+        if not isinstance(current, list):
+            continue
+        kept = [r for r in current if not (isinstance(r, str) and r in stricter)]
+        removed += len(current) - len(kept)
+        if len(kept) != len(current):
+            block[name] = kept
+        stricter.update(r for r in kept if isinstance(r, str))
+    return removed
+
+
 def strat_merge_permission_lists(spec, dst, root, dry_run):
     parent = spec["list_parent"]
     lists = spec["lists"]
     payload = spec["payload"][parent]
+    order = stricter_list_order(spec)
 
     if not os.path.exists(dst):
         write_text(dst, dump_json(spec["payload"]), dry_run)
@@ -443,11 +476,14 @@ def strat_merge_permission_lists(spec, dst, root, dry_run):
         if k not in lists:
             block[k] = v
 
+    # Receipts only undo appends, so a merge that also removes is not reversible.
+    removed = remove_stricter_duplicates(block, order)
+
     content = dump_json(data)
     if data == prior_data:
         return "unchanged (rules already present)"
     prior_content = prior_info = None
-    if RECEIPT_DIR and not dry_run and reversible and added:
+    if RECEIPT_DIR and not dry_run and reversible and added and not removed:
         prior_info = os.lstat(dst)
         with open(dst, "rb") as source:
             prior_content = source.read(1024 * 1024 + 1)
@@ -468,6 +504,8 @@ def strat_merge_permission_lists(spec, dst, root, dry_run):
             os.unlink(os.path.join(RECEIPT_DIR, guard_id + ".json"))
         except (OSError, ValueError) as exc:
             raise TargetError(f"rollback receipt failed: {exc}") from exc
+    if removed:
+        return f"merged (+{added} rules, -{removed} duplicates)"
     return f"merged (+{added} rules)"
 
 

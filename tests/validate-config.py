@@ -2117,6 +2117,69 @@ check(bool(_com_regex), "targets using command_regex_by_os exist to verify",
       ", ".join(sorted(set(_com_regex))))
 
 # =============================================================================
+section("7b3. stricter_list_wins: no rule in two Antigravity lists")
+# =============================================================================
+# Antigravity CLI 1.5.25 ran a command without a prompt when the same rule
+# text sat in both ask and allow, against its documented deny > ask > allow.
+# The merge never removes rules, so a balanced install's allow entry survived
+# a later strict install that put the same rule in ask. The engines now drop
+# from each list the rules a stricter list holds; each check below targets
+# one way that removal can silently stop happening.
+_py_mpl = re.search(r"def strat_merge_permission_lists\(.*?\n(?=def )", py_engine, re.S)
+_py_mpl = _py_mpl.group(0) if _py_mpl else ""
+check(re.search(r"\n    order = stricter_list_order\(spec\)\n", _py_mpl),
+      "Python merge reads stricter_list_order before touching the file")
+check(re.search(r"removed = remove_stricter_duplicates\(block, order\)\n\n\s+content = dump_json\(data\)",
+                _py_mpl),
+      "Python merge removes duplicates right before serializing")
+check(re.search(r"if RECEIPT_DIR and not dry_run and reversible and added and not removed:", _py_mpl),
+      "Python merge records no append-only receipt after a removal")
+_ps_mpl = re.search(r"function Invoke-MergePermissionLists \{.*?\n\}\r?\n", ps_engine, re.S)
+_ps_mpl = _ps_mpl.group(0) if _ps_mpl else ""
+check(re.search(r"\$order\s+= Get-StricterListOrder -Spec \$Spec\r?\n", _ps_mpl),
+      "PowerShell merge reads Get-StricterListOrder before touching the file")
+check(re.search(r"\$removed = Remove-StricterDuplicates -Block \$block -Order \$order\r?\n\r?\n"
+                r"\s+\$content = ConvertTo-JsonText \$data", _ps_mpl),
+      "PowerShell merge removes duplicates right before serializing")
+check(re.search(r"-and \$reversible -and \$added -gt 0 -and \$removed -eq 0\)", _ps_mpl),
+      "PowerShell merge records no append-only receipt after a removal")
+_vi_mpl = re.search(r"def ver_merge_permission_lists\(.*?\n(?=def )", read("tests/verify-install.py"), re.S)
+check(bool(_vi_mpl) and 'spec.get("stricter_list_wins"' in _vi_mpl.group(0),
+      "verify-install checks stricter_list_wins inside the permission-list check")
+
+_com_slw = []
+for _id, _t in sorted(manifests.items()):
+    for _i, _f in enumerate(_t.get("files", [])):
+        if "stricter_list_wins" not in _f:
+            continue
+        _com_slw.append(_id)
+        check(_f.get("strategy") == "merge-permission-lists",
+              "%s[%d]: stricter_list_wins only on merge-permission-lists" % (_id, _i),
+              _f.get("strategy"))
+        check(_f["stricter_list_wins"] == ["deny", "ask", "allow"]
+              and _f.get("lists") == ["deny", "ask", "allow"],
+              "%s[%d]: stricter_list_wins orders deny, ask, allow" % (_id, _i),
+              _f["stricter_list_wins"])
+for _f in _ag_perm[:1]:
+    check(_f.get("stricter_list_wins") == ["deny", "ask", "allow"],
+          "antigravity: permissions spec declares stricter_list_wins")
+    # A fresh file is written from the payload as is, so the rendered payload
+    # itself must hold no rule in two lists, for every profile and OS.
+    for _perfil in ("strict", "balanced", "developer"):
+        for _os in ("windows", "linux", "darwin"):
+            try:
+                _p = _apply_regex(_apply_patch(_f, _perfil), _os)["payload"]["permissions"]
+            except Exception as _exc:  # TargetError or a malformed manifest
+                check(False, "  antigravity %s/%s: render" % (_perfil, _os), str(_exc))
+                continue
+            _dup = sorted(set(_p.get("deny", [])) & set(_p.get("ask", []))
+                          | (set(_p.get("deny", [])) | set(_p.get("ask", []))) & set(_p.get("allow", [])))
+            check(not _dup, "  antigravity %s/%s: no rule in two lists" % (_perfil, _os),
+                  ", ".join(_dup[:5]))
+check(bool(_com_slw), "targets using stricter_list_wins exist to verify",
+      ", ".join(sorted(set(_com_slw))))
+
+# =============================================================================
 section("7c. Identical JSON serialization across both engines")
 # =============================================================================
 # Section 7 compares the engines STRUCTURALLY -- which strategies each implements.

@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Fixed: Antigravity ran `npm run` and `npm test` without a prompt under
+  `strict` on hosts installed with `balanced` first.** The merge never removes
+  rules, so the earlier `allow` entry stayed next to the new `ask` entry, and
+  Antigravity CLI 1.5.25 lets `allow` win when the rule text is identical,
+  against its documented deny > ask > allow. The new manifest field
+  `stricter_list_wins` makes both engines drop from `ask` and `allow` every
+  rule that a stricter list holds, including rules developers added there.
+  `verify-install.py` reports a rule left in two lists. Upgrade note: re-run
+  the installer or deploy to clean existing Antigravity settings.
+
 ## 1.3.1 - 2026-12-07
 
 Upgrade note: re-run the installer or deploy with this release on every host
