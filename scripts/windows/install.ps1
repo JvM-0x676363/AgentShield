@@ -44,17 +44,20 @@ if ($OutputMode -ne "Console") {
 }
 $script:OutputMode = $OutputMode
 
-function Write-Host {
-    [CmdletBinding()]
-    param(
-        [Parameter(Position = 0)] [object]$Object,
-        [ConsoleColor]$ForegroundColor,
-        [ConsoleColor]$BackgroundColor,
-        [switch]$NoNewline,
-        [object]$Separator
-    )
-    if ($script:OutputMode -eq "Console") {
-        Microsoft.PowerShell.Utility\Write-Host @PSBoundParameters
+# Json and Quiet modes discard console text, including the engine's. Define
+# the override only there: a function that tests $script:OutputMode resolves
+# that variable in the calling script's scope, so inside lib\ApplyTargets.ps1
+# it read $null and hid the engine's whole plan in Console mode too.
+if ($OutputMode -ne "Console") {
+    function Write-Host {
+        [CmdletBinding()]
+        param(
+            [Parameter(Position = 0)] [object]$Object,
+            [ConsoleColor]$ForegroundColor,
+            [ConsoleColor]$BackgroundColor,
+            [switch]$NoNewline,
+            [object]$Separator
+        )
     }
 }
 
