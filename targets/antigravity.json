@@ -1,6 +1,6 @@
 {
   "id": "antigravity",
-  "label": "Antigravity IDE + CLI (user profile)",
+  "label": "Antigravity CLI permissions + shared guidance (user profile)",
   "tool": "antigravity",
   "scope": "user",
   "requires_admin": false,

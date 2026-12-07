@@ -53,8 +53,8 @@ Strict moves these from `allow` to `ask`:
 
 Strict moves `Bash(curl:*)` and `Bash(wget:*)` from `ask` to `deny`. In
 `balanced` the egress path takes one approval; in `strict` it is closed. This
-matches Codex, which already forbids both, and Antigravity, which already
-denies them.
+matches Codex, which already forbids both, and the Antigravity CLI settings,
+which already deny them.
 
 What `developer` changes: with `allowManagedPermissionRulesOnly` set to
 `false`, Claude Code also reads permission rules from user, project, and local
@@ -67,7 +67,11 @@ managed file.
 What `developer` does not change: the deny and ask lists, hook control,
 the managed status line, and the guidance files.
 
-### Antigravity (user scope)
+### Antigravity CLI (user scope)
+
+These rules reach the Antigravity CLI only. The Antigravity app does not read
+`~/.gemini/antigravity-cli/settings.json`, so no profile changes the app; see
+`policy/vendor-antigravity.md` for the manual setup.
 
 | Control | `strict` | `balanced` | `developer` |
 |---|---|---|---|
@@ -75,8 +79,8 @@ the managed status line, and the guidance files.
 | `ask` list | balanced + `command(npm run)`, `command(npm test)` | baseline | baseline |
 | `toolPermission`, sandbox, workspace limits | unchanged | baseline | unchanged |
 
-Antigravity already denies `curl` and `wget`, and it has no cloud reads in
-`allow`. Antigravity has no managed layer, so `developer` has nothing to
+The Antigravity CLI settings already deny `curl` and `wget`, and they have
+no cloud reads in `allow`. Antigravity has no managed layer, so `developer` has nothing to
 unlock, and it is identical to `balanced` here.
 
 ### Codex CLI
@@ -179,7 +183,14 @@ Still to record, with the client version:
 - **Claude Code, `developer`:** a user `allow` rule stops the prompt for an
   unmatched command but not for a managed `ask` command.
 - **Claude Code, `strict`:** `curl` is refused, and `npm run` prompts.
-- **Antigravity, `strict`:** `npm run` prompts.
+- **Antigravity CLI, `strict`:** `npm run` prompts.
+
+The Antigravity app was tested first and is out of scope: on 7 December 2026,
+app 2.38.0 ran `npm run probe` and `curl --version` without a prompt under
+`strict`, because the app does not read the CLI settings file. Claude Code
+2.1.337 under `strict` matched the expected results in step 1: `curl
+--version` was refused by the managed deny rule, and `npm run probe` and
+`npm test` asked for approval.
 
 ### Test procedure (Windows)
 
@@ -199,7 +210,7 @@ New-Item -ItemType Directory -Force $probe | Out-Null
 Set-Content -Encoding ascii (Join-Path $probe "package.json") '{"name":"probe","version":"1.0.0","scripts":{"probe":"node -e \"console.log(1)\"","test":"node -e \"console.log(2)\""}}'
 ```
 
-Record the Antigravity version from its About dialog.
+Record the Antigravity CLI version with `agy --version`.
 
 **1. Claude Code and Antigravity, `strict`.**
 
@@ -217,12 +228,14 @@ Claude Code session opened in the probe folder, ask it to run each command:
 | `npm run probe` | Approval prompt |
 | `npm test` | Approval prompt |
 
-In Antigravity, open the probe folder and ask the agent to run `npm run
-probe`. Expected: an approval request.
+Start the Antigravity CLI in the probe folder (`agy`, in the default
+permission mode) and ask it to run `npm run probe`. Expected: an approval
+request. Do not use the Antigravity app here: it does not read these rules.
 
 **2. Control, `balanced`.** Reinstall with `-PolicyProfile balanced`, open new
 sessions, and repeat. Expected: `curl --version` prompts instead of being
-refused, and `npm run probe` runs without a prompt in both clients. This shows
+refused, and `npm run probe` runs without a prompt in Claude Code and in the
+Antigravity CLI. This shows
 the step 1 result comes from the profile.
 
 **3. Claude Code, `developer`.** Add two rules to the `allow` list of your own
@@ -243,7 +256,7 @@ reinstall with `-PolicyProfile balanced`, confirm the detector reports
 `"profile":"balanced"`, and delete the probe folder.
 
 The `strict` install in step 1 also adds `npm run` and `npm test` to the
-`ask` list of `~/.claude/settings.json` and Antigravity's user settings. The
+`ask` list of `~/.claude/settings.json` and of the Antigravity CLI settings. The
 user-scope merge never removes rules, so they stay there after step 4. That
 is the documented behavior (see "User scope keeps rules it already has"). Remove
 them by hand if you want the user files back to `balanced`.

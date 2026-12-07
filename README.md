@@ -21,7 +21,7 @@ default.
 | Claude Code | Instructions, permissions, MCP | Managed settings |
 | Claude Desktop | MCP | Not available in product |
 | OpenAI Codex CLI | `AGENTS.md`; Windows defaults stay user-owned | `requirements.toml` |
-| Google Antigravity | Permissions and MCP | Not available in product |
+| Google Antigravity | CLI permissions and MCP; the app needs manual setup | Not available in product |
 | VS Code | Security extensions | GPO baseline available |
 
 Supported endpoint platforms are Windows, Linux, macOS, and Windows with WSL.
@@ -34,7 +34,7 @@ See [platform notes](docs/PLATFORMS.md) for the current validation status.
 - Separates user defaults from administrator-managed enforcement where the
   agent supports it.
 - Applies Claude permissions and MCP guidance, Codex managed requirements and
-  defaults, Antigravity permissions and MCP guidance, and VS Code security
+  defaults, Antigravity CLI permissions and MCP guidance, and VS Code security
   extensions.
 - Denies common secret and credential paths from managed Codex profiles and
   keeps writable Codex sandbox networking disabled by default.

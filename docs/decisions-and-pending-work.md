@@ -147,6 +147,16 @@ can override a specific permission.
 
    Do not work around them by changing global Codex configuration by hand.
 
+2b. **Antigravity app coverage: finding, 7 December 2026.** The app (IDE)
+   does not read `~/.gemini/antigravity-cli/settings.json`; app 2.38.0 ran
+   `curl --version`, which that file denies in every profile. The official
+   documentation places the app's permissions in its settings UI and names no
+   file or managed layer for them. The permissions, sandbox, and workspace
+   keys therefore reach the CLI only, and `policy/vendor-antigravity.md`
+   gives the manual app setup. Still open: whether the app reads
+   `~/.gemini/GEMINI.md` and `~/.gemini/config/mcp_config.json`. Revisit if
+   Antigravity documents a settings file or an admin layer for the app.
+
 ### Product evolution
 
 3. **Deployment profiles: implemented.** `-PolicyProfile` / `--policy-profile`

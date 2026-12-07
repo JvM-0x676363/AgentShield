@@ -96,8 +96,8 @@ sudo bash scripts/unix/deploy.sh --force --skip-tools --skip-vscode --policy-pro
   `profile change relaxes controls: <old> -> <new>`.
 - **User settings keep stricter rules.** The user-scope merge only adds rules.
   After moving from `strict` back to `balanced`, the developer's
-  `~/.claude/settings.json` and Antigravity settings keep the stricter entries
-  until they are edited; the managed file always matches the profile.
+  `~/.claude/settings.json` and the Antigravity CLI settings keep the stricter
+  entries until they are edited; the managed file always matches the profile.
 - **Scheduled reapply and Intune:** put the same `-PolicyProfile` in the
   install command and in every scheduled reapply. A reapply without it
   returns the machine to `balanced`.

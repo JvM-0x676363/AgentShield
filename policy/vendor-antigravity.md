@@ -1,7 +1,9 @@
 ## Antigravity - what the policy layer actually covers
 
-This appendix is specific to Google Antigravity (IDE and CLI). The facts here
-are NOT true of the other assistants; do not generalize them.
+This appendix is specific to Google Antigravity. The facts here are NOT true
+of the other assistants; do not generalize them. The permission facts below
+apply to the Antigravity CLI (`agy`). The Antigravity app (IDE) does not read
+the CLI settings file: see "The app does not read the permission file".
 
 Antigravity has the richest permission grammar of the four, and the only one
 whose file rules cover reads by path the way this policy was originally
@@ -46,7 +48,8 @@ the user's own profile:
 
 | Purpose | Path |
 |---|---|
-| Permissions | `~/.gemini/antigravity-cli/settings.json` |
+| Permissions (CLI) | `~/.gemini/antigravity-cli/settings.json` |
+| Permissions (app) | The app's settings UI; no documented file |
 | MCP servers (global) | `~/.gemini/config/mcp_config.json` |
 | MCP servers (workspace) | `.agents/mcp_config.json` |
 | Rules | `AGENTS.md`, `GEMINI.md` |
@@ -64,3 +67,27 @@ Consequences, stated plainly rather than papered over:
 - The real gate for Antigravity work is the same as for everything else: the
   pipeline and the branch restriction, which run outside the developer's
   machine.
+
+### The app does not read the permission file
+
+`~/.gemini/antigravity-cli/settings.json` is the CLI's settings file. The app
+keeps its agent permissions in its own settings UI, and the official
+documentation names no file for them. Observed on Windows with app 2.38.0 on
+7 December 2026: with `command(curl)` denied in that file, the app ran
+`curl --version` without a prompt. In the app, none of the permission rules,
+`toolPermission`, sandbox, or workspace keys this package writes take effect.
+
+To apply the baseline in the app, set it by hand:
+
+- Settings > General > Global Permissions: choose the **Default** preset
+  (terminal sandbox on, commands outside the sandbox ask). Avoid **Turbo**,
+  which disables the sandbox and runs every command.
+- Add the deny and ask rules from the CLI settings, at least `curl`, `wget`
+  and `sudo` in deny. Rules added there take precedence over the preset,
+  deny > ask > allow. The documentation notes that from 2.33.0, commands in
+  Windows shells need an exact-match rule, so test that each rule catches the
+  command with its arguments.
+- Check the per-project overrides under Settings > Projects.
+
+Whether the app reads `~/.gemini/GEMINI.md` and `~/.gemini/config/mcp_config.json`
+has not been verified.
