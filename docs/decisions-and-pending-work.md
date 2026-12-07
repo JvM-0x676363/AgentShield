@@ -136,10 +136,15 @@ can override a specific permission.
    refused when added or listed but never started. Approve only if Codex
    starts with the managed file, the first listing contains no MCP, and the
    probe cannot run because of managed policy. Do not share personal
-   configuration output, credentials, or user paths.
-2. **WSL and the Windows sandbox:** run installation, deployment, and the
-   detectors in WSL; record the result of the elevated Windows fallback
-   without weakening it to `unelevated`.
+   configuration output, credentials, or user paths. The full procedure,
+   including a disposable distribution and teardown, is in
+   `docs/WSL-CODEX-RUNTIME-TEST.md`.
+2. **WSL and the Windows sandbox:** WSL2 is already recorded as validated in
+   `docs/WINDOWS-SANDBOX.md`; Part A of `docs/WSL-CODEX-RUNTIME-TEST.md`
+   refreshes that evidence for the current engines. What stays open is native
+   Windows: automatic fallback to `elevated` after an MXC startup failure, and
+   the Codex Desktop new-thread failure. Record both without weakening the
+   sandbox to `unelevated` (Part B of the runbook).
 
 ### Product evolution
 
