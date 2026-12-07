@@ -137,16 +137,28 @@ can override a specific permission.
    refreshes that evidence for the current engines. What stays open is native
    Windows: automatic fallback to `elevated` after an MXC startup failure, and
    the Codex Desktop new-thread failure. Record both without weakening the
-   sandbox to `unelevated` (Part B of the runbook).
+   sandbox to `unelevated` (Part B of the runbook). Errors seen so far on
+   native Windows, kept as evidence:
+
+   ```text
+   CreateProcessWithLogonW failed: 267
+   windows sandbox failed: helper_unknown_error: setup refresh had errors
+   ```
+
+   Do not work around them by changing global Codex configuration by hand.
 
 ### Product evolution
 
-3. **Deployment profiles:** privilege differences defined in
-   [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md): `balanced` is the current
-   baseline and the default; `strict` moves `npm run`/`npm test` and the cloud
-   reads to ask and denies `curl`/`wget`; `developer` only drops
-   `allowManagedPermissionRulesOnly`. Codex is identical in all three.
-   Implementation, validator invariants, and runtime evidence are pending.
+3. **Deployment profiles:** the privilege differences are defined in
+   [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md), which replaces an
+   earlier draft contract that kept `developer` identical to `balanced`.
+   `balanced` is the current baseline and the default. `strict` moves
+   `npm run`/`npm test` and the cloud reads to ask and denies `curl`/`wget`.
+   `developer` only drops `allowManagedPermissionRulesOnly`. Codex is
+   identical in all three. Before implementation, decide whether
+   `developer` is refused on hosts where the developer is a local
+   administrator. Implementation, validator invariants, and runtime
+   evidence are pending.
 4. **Plugin templates:** keep plugins disabled by default. Create
    `PluginTemplate` only for an integration that meets every point below:
    - **Source:** the vendor's official distribution or source reviewed in
@@ -231,38 +243,3 @@ resolved in its own pull request, as recorded below.
   productivity.
 - MCPs were moved out of the baseline into opt-in templates for the vendors
   that offer a safe configuration; plugins stay disabled by default.
-
-## Proposed profile contract
-
-| Control | `strict` | `balanced` (default) | `developer` |
-| --- | --- | --- | --- |
-| Secrets, credentials, and sensitive runtime data | block | block | block |
-| Sandbox and network | sandbox; network closed | sandbox; network closed | sandbox; network closed |
-| Bypass, elevation, and execution outside the sandbox | block | block | block |
-| Remote Git, infrastructure, and installations | confirm | confirm | confirm |
-| Local inspection and reviewed scanners | confirm when the vendor has no safe allow | allow when supported | allow when supported |
-| Known local build/test commands | confirm | allow per the current allowlist | allow per the current allowlist |
-
-`developer` does not lower the security baseline. Its only goal is to avoid
-redundant prompts where the vendor already has a precise allowlist and the
-command involves no network, privilege, publishing, infrastructure, or access
-to sensitive data. Any additional profile must pass the same validators and
-cannot replace the protected Codex profiles.
-
-## Technical state for resuming
-
-The native Windows environment failed to create Codex processes:
-
-```text
-CreateProcessWithLogonW failed: 267
-```
-
-and, in earlier sandbox attempts:
-
-```text
-windows sandbox failed: helper_unknown_error: setup refresh had errors
-```
-
-Working around this by manually changing global configuration is not safe.
-Resume preferably in WSL, with the repository mounted and Codex working. After
-that, run the project's validations before considering any change complete.
