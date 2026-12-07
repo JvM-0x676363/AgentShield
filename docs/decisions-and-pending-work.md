@@ -160,10 +160,18 @@ can override a specific permission.
    shells the CLI matches command rules against the whole line (CLI 1.5.8+),
    so the prefix rules in `targets/antigravity.json` do not catch commands
    with arguments: CLI 1.5.25 ran `curl --version` despite `command(curl)` in
-   deny, and refused it with `command(regex:curl( .*)?)`. Fix planned: a
-   Windows payload with full-line regex rules, a Windows variant of the
-   `strict` patch, and a validator check that rejects prefix command rules in
-   that payload.
+   deny, and refused it with `command(regex:curl( .*)?)`. **Fixed:** the
+   manifest field `command_regex_by_os` makes both engines rewrite the
+   Antigravity command rules to full-line regex on Windows, after the profile
+   patch. Validator section 7b2 checks the wiring and the Windows render.
+   Verified with CLI 1.5.25 under `strict`.
+2d. **Antigravity CLI drops `allowNonWorkspaceAccess`: open.** The installer
+   writes `allowNonWorkspaceAccess: false`, and CLI 1.5.25 removes the key
+   when it rewrites `settings.json` at startup, so `verify-install.py`
+   reports it missing after every CLI launch. The documented default is off,
+   so access is probably unchanged. Find out whether the CLI drops keys at
+   their default or no longer knows this key, then adjust the target or the
+   verifier.
 
 ### Product evolution
 

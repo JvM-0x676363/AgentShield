@@ -50,9 +50,12 @@ command and its arguments is a full-line regex, for example
 `command(regex:curl( .*)?)`. Observed with CLI 1.5.25 on 7 December 2026: the
 prefix rule let `curl --version` run, and the regex rule refused it.
 
-Until the Windows payload uses regex rules, the deny and ask command lists
-written here do not stop commands with arguments on Windows. Linux and macOS
-keep prefix matching.
+This package therefore writes every command rule on Windows in that form:
+`command(x)` becomes `command(regex:x( .*)?)`, with regex characters in `x`
+escaped. With it, CLI 1.5.25 refused `curl --version`, asked before
+`npm run probe`, and ran `git status` without a prompt. Linux and macOS keep
+prefix rules. A rule such as `command(regex:git push --force( .*)?)` still
+misses a flag placed elsewhere in the line, as a prefix rule does.
 
 ### There is no managed layer
 

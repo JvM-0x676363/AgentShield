@@ -71,7 +71,10 @@ the managed status line, and the guidance files.
 
 These rules reach the Antigravity CLI only. The Antigravity app does not read
 `~/.gemini/antigravity-cli/settings.json`, so no profile changes the app; see
-`policy/vendor-antigravity.md` for the manual setup.
+`policy/vendor-antigravity.md` for the manual setup. The table names the
+rules in prefix form; on Windows the engines write each one as a full-line
+regex after the profile patch (`command(npm run)` becomes
+`command(regex:npm run( .*)?)`), because the CLI matches whole lines there.
 
 | Control | `strict` | `balanced` | `developer` |
 |---|---|---|---|
@@ -183,12 +186,12 @@ Still to record, with the client version:
 - **Claude Code, `developer`:** a user `allow` rule stops the prompt for an
   unmatched command but not for a managed `ask` command.
 - **Claude Code, `strict`:** `curl` is refused, and `npm run` prompts.
-- **Antigravity CLI, `strict`:** `npm run` prompts. Blocked on Windows until
-  the Windows payload uses full-line regex rules: CLI 1.5.25 ran
-  `npm run probe` and `curl --version` without a prompt, because the prefix
-  rules do not match a command with arguments there (see
-  `policy/vendor-antigravity.md`). Test it on Linux or macOS, or after that
-  fix.
+- **Antigravity CLI, `strict`:** `npm run` prompts. Verified on Windows with
+  CLI 1.5.25 on 7 December 2026, after the switch to full-line regex rules:
+  `npm run probe` asked, `curl --version` was refused, and `git status` ran
+  without a prompt. With the earlier prefix rules, the CLI ran both
+  `npm run probe` and `curl --version` without a prompt (see
+  `policy/vendor-antigravity.md`). Linux and macOS have not been run.
 
 The Antigravity app is out of scope: on 7 December 2026, app 2.38.0 ran
 `curl --version` even with `command(regex:curl( .*)?)` in deny, a rule the CLI
