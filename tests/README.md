@@ -61,7 +61,9 @@ run `python tests/scanner-staged-iac.py`. It needs `git` and `trivy` on PATH,
 reports `ENVIRONMENT_BLOCKED` without them, and is not part of CI.
 
 For Windows endpoint-management detection, run
-`Test-AgentShieldManaged.ps1`. It verifies the machine-managed controls without
+`Test-AgentShieldManaged.ps1`. It accepts the Codex `requirements.toml` with or
+without the optional code-quality fragment; `tests/detector-codex-requirements.ps1`
+checks that comparison against synthetic files. It verifies the machine-managed controls without
 Python or user-profile access; use `verify-install.py` for the full endpoint
 verification after deployment.
 

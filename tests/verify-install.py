@@ -46,8 +46,9 @@ sys.path.insert(0, os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 try:
     from apply_targets import (  # noqa: E402
-        TargetError, apply_payload_by_os, current_os, dump_json, expand,
-        filter_by_selector, load_all_targets, read_text,
+        SELECTED, TargetError, append_selected_fragments, apply_payload_by_os,
+        current_os, dump_json, expand, filter_by_selector, load_all_targets,
+        read_text,
     )
 except ImportError as exc:  # pragma: no cover
     print("[ERROR] could not import lib/apply_targets.py: %s" % exc)
@@ -127,6 +128,14 @@ def ver_overwrite(spec, dst):
     else:
         origin = dump_json(spec["payload"])
         label = "inline manifest payload"
+    # Selected templates extend the file (append_if_selected), exactly as the
+    # engine writes it; --only decides which fragments are expected.
+    if spec.get("append_if_selected"):
+        try:
+            origin = append_selected_fragments(spec, ROOT, origin)
+        except TargetError as exc:
+            chk(False, "  template fragment exists in repo", str(exc))
+            return
 
     a, b = origin.strip(), read_text(dst).strip()
     chk(a == b, "  content identical to source (%s)" % label,
@@ -395,6 +404,7 @@ def main():
 
     targets = load_all_targets(root)
     only = {x.strip() for x in args.only.split(",") if x.strip()}
+    SELECTED.update(only)
     targets = filter_by_selector(targets, only)
 
     emit_event("start")

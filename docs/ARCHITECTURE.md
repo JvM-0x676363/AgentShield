@@ -27,6 +27,8 @@ agent-shield/
 │   ├── codex-managed-defaults.toml
 │   ├── codex-requirements.toml
 │   ├── codex-requirements-unix.toml
+│   ├── codex-template-code-quality-defaults.toml
+│   ├── codex-template-code-quality-requirements.toml
 │   ├── core-guidelines.md
 │   ├── core-runtime.md
 │   ├── policy.json

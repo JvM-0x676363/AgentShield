@@ -35,9 +35,46 @@ function Test-Identical {
         ((Get-Sha256 $Expected) -eq (Get-Sha256 $Actual)))
 }
 
+# An optional template may extend requirements.toml through append_if_selected
+# in targets\codex-managed.json. The detector does not know which templates
+# were selected, so it accepts the base file plus any subset of the declared
+# fragments, composed in manifest order exactly as the engine writes them.
+function Test-CodexRequirements {
+    param([string]$Actual)
+    if (-not (Test-Path -LiteralPath $Actual)) { Add-Check -Name "codex_requirements" -Passed $false; return }
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $base = [IO.File]::ReadAllText((Join-Path $Root "policy\codex-requirements.toml"))
+    $fragments = @()
+    $manifest = Get-Content -LiteralPath (Join-Path $Root "targets\codex-managed.json") -Raw | ConvertFrom-Json
+    foreach ($spec in @($manifest.files)) {
+        if (-not ($spec.dest.PSObject.Properties.Name -contains "windows")) { continue }
+        if (-not ($spec.PSObject.Properties.Name -contains "append_if_selected")) { continue }
+        foreach ($entry in @($spec.append_if_selected)) {
+            $fragments += [IO.File]::ReadAllText((Join-Path $Root $entry.fragment))
+        }
+    }
+    $actualHash = Get-Sha256 $Actual
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $passed = $false
+    try {
+        for ($mask = 0; $mask -lt [Math]::Pow(2, $fragments.Count); $mask++) {
+            $content = $base
+            for ($i = 0; $i -lt $fragments.Count; $i++) {
+                if (($mask -band [int][Math]::Pow(2, $i)) -eq 0) { continue }
+                if (-not $content.EndsWith("`n")) { $content += "`n" }
+                $content += "`n" + $fragments[$i]
+            }
+            $bytes = $enc.GetBytes(($content -replace "`r`n", "`n"))
+            $candidate = -join ($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString("x2") })
+            if ($candidate -eq $actualHash) { $passed = $true; break }
+        }
+    } finally { $sha.Dispose() }
+    Add-Check -Name "codex_requirements" -Passed $passed
+}
+
 $programData = [Environment]::GetFolderPath("CommonApplicationData")
 $programFiles = [Environment]::GetFolderPath("ProgramFiles")
-Test-Identical "codex_requirements" (Join-Path $Root "policy\codex-requirements.toml") (Join-Path $programData "OpenAI\Codex\requirements.toml")
+Test-CodexRequirements (Join-Path $programData "OpenAI\Codex\requirements.toml")
 Test-Identical "claude_statusline" (Join-Path $Root "statusline\security-status.py") (Join-Path $programFiles "ClaudeCode\statusline-security.py")
 
 $managedSettings = Join-Path $programFiles "ClaudeCode\managed-settings.json"

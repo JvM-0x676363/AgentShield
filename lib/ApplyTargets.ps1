@@ -450,6 +450,28 @@ function Invoke-Remove {
     return "file removed (no longer distributed)"
 }
 
+# Appends each append_if_selected fragment whose selectors -Only names.
+# Lets an optional template extend a file another target owns outright, so one
+# target still writes the whole file and a rerun stays idempotent. Dropping
+# the selector drops the fragment on the next run. Each fragment is appended
+# at most once, however many of its selectors are named.
+function Add-SelectedFragments {
+    param($Spec, [string]$RootDir, [string]$Content)
+    if (-not ($Spec.PSObject.Properties.Name -contains "append_if_selected")) { return $Content }
+    foreach ($entry in @($Spec.append_if_selected)) {
+        $named = $false
+        foreach ($selector in @($entry.selectors)) {
+            if ($script:onlySet.Contains([string]$selector)) { $named = $true }
+        }
+        if (-not $named) { continue }
+        $src = Join-Path $RootDir $entry.fragment
+        if (-not (Test-Path -LiteralPath $src)) { throw "append_if_selected fragment not found: $($entry.fragment)" }
+        if (-not $Content.EndsWith("`n")) { $Content += "`n" }
+        $Content += "`n" + (Read-TextFile $src)
+    }
+    return $Content
+}
+
 function Invoke-Overwrite {
     param($Spec, [string]$Dst, [string]$RootDir, [bool]$Dry)
 
@@ -464,6 +486,7 @@ function Invoke-Overwrite {
     } else {
         $content = ConvertTo-JsonText (ConvertTo-OrderedHashtable $Spec.payload)
     }
+    $content = Add-SelectedFragments -Spec $Spec -RootDir $RootDir -Content $content
 
     if (Test-SameContent -Path $Dst -Content $content) { return "unchanged (content identical)" }
 
