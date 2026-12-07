@@ -50,7 +50,10 @@
         "windows": "policy/codex-requirements.toml",
         "linux": "policy/codex-requirements-unix.toml",
         "darwin": "policy/codex-requirements-unix.toml"
-      }
+      },
+      "append_if_selected": [
+        {"selectors": ["template-code-quality", "mcp-semgrep"], "fragment": "policy/codex-template-code-quality-requirements.toml"}
+      ]
     },
     {
       "dest": {
@@ -60,7 +63,10 @@
       "format": "toml",
       "strategy": "overwrite",
       "backup": true,
-      "payload_file": "policy/codex-managed-defaults.toml"
+      "payload_file": "policy/codex-managed-defaults.toml",
+      "append_if_selected": [
+        {"selectors": ["template-code-quality", "mcp-semgrep"], "fragment": "policy/codex-template-code-quality-defaults.toml"}
+      ]
     }
   ]
 }

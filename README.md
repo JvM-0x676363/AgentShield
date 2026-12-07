@@ -71,7 +71,12 @@ Claude Code, Claude Desktop (Windows/macOS) and Antigravity, pass
 target selection. This registers a command with repository access. Review the
 Semgrep binary on PATH and its rules source before enabling it. The installer
 does not install Semgrep. Omitting the option preserves existing user entries.
-Codex retains its explicit empty MCP allowlist.
+For Codex, the same option adds `semgrep` to the managed MCP allowlist in
+`requirements.toml`; this needs the administrator layer. On Linux and macOS it
+also defines the server in `/etc/codex/managed_config.toml`. Windows Codex
+ignores that file, so register the server once with
+`codex mcp add semgrep -- semgrep mcp`. Without the option, the Codex
+allowlist stays empty and blocks every server.
 
 Windows PowerShell:
 

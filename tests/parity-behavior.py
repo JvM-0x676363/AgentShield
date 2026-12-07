@@ -89,15 +89,15 @@ def monta_raiz(tmp, com_superseded):
                 json.dumps(target, indent=2, ensure_ascii=False) + "\n")
 
 
-def roda(motor, raiz, home, dry=False):
+def roda(motor, raiz, home, dry=False, only="teste"):
     if motor == "py":
         cmd = [sys.executable, os.path.join(ROOT, "lib", "apply_targets.py"),
-               "--root", raiz, "--scope", "user", "--only", "teste",
+               "--root", raiz, "--scope", "user", "--only", only,
                "--home", home] + (["--dry-run"] if dry else [])
     else:
         cmd = [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass",
                "-File", os.path.join(ROOT, "lib", "ApplyTargets.ps1"),
-               "-Root", raiz, "-Scope", "user", "-Only", "teste",
+               "-Root", raiz, "-Scope", "user", "-Only", only,
                "-TargetHome", home] + (["-DryRun"] if dry else [])
     r = subprocess.run(cmd, capture_output=True, text=True)
     caminho = os.path.join(home, "target.md")
@@ -248,6 +248,53 @@ def cenario_reaplica(nome, estrategia, conteudo_inicial=None):
     chk(estados["py"] == estados["ps"], "%s: both engines reach the SAME state" % nome)
 
 
+def cenario_fragmento():
+    """append_if_selected: the fragment follows the selection, once, in both engines."""
+    base = "BASE = 1\n"
+    frag = "[extra]\nkey = \"v\"\n"
+    esperado_com = (base + "\n" + frag).encode()
+    passos = [("teste", base.encode(), "not selected"),
+              ("teste,tpl", esperado_com, "selector named"),
+              ("teste,tpl,tpl-alias", esperado_com, "both aliases: fragment once"),
+              ("teste,tpl", esperado_com, "rerun: unchanged"),
+              ("teste", base.encode(), "deselected: fragment removed")]
+    estados = {}
+    for motor in ("py", "ps"):
+        tmp = tempfile.mkdtemp(dir=TMPDIR)
+        raiz = os.path.join(tmp, "raiz")
+        home = os.path.join(tmp, "home")
+        os.makedirs(raiz)
+        os.makedirs(home)
+        monta_raiz(raiz, False)
+        io.open(os.path.join(raiz, "policy", "base.toml"), "w", encoding="utf-8", newline="\n").write(base)
+        io.open(os.path.join(raiz, "policy", "frag.toml"), "w", encoding="utf-8", newline="\n").write(frag)
+        alvo_json = os.path.join(raiz, "targets", "teste.json")
+        d = json.loads(io.open(alvo_json, encoding="utf-8").read())
+        d["selectors"] = ["parity", "tpl", "tpl-alias"]
+        d["files"] = [{
+            "dest": {k: "${HOME}/target.toml" for k in ("windows", "linux", "darwin")},
+            "format": "toml",
+            "strategy": "overwrite",
+            "payload_file": "policy/base.toml",
+            "append_if_selected": [{"selectors": ["tpl", "tpl-alias"], "fragment": "policy/frag.toml"}],
+        }]
+        io.open(alvo_json, "w", encoding="utf-8", newline="\n").write(
+            json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+        caminho = os.path.join(home, "target.toml")
+        estados[motor] = []
+        for only, esperado, rotulo in passos:
+            _, rc, saida = roda(motor, raiz, home, only=only)
+            obtido = _le_bytes(caminho)
+            estados[motor].append(obtido)
+            chk(rc == 0 and obtido == esperado, "append_if_selected [%s]: %s" % (motor, rotulo),
+                "rc=%d got=%r" % (rc, obtido))
+            if rotulo.startswith("rerun"):
+                chk("unchanged (content identical)" in saida,
+                    "append_if_selected [%s]: rerun reports content identical" % motor)
+        shutil.rmtree(tmp, ignore_errors=True)
+    chk(estados["py"] == estados["ps"], "append_if_selected: both engines write the SAME bytes")
+
+
 ARGS = None
 
 
@@ -291,6 +338,13 @@ def main():
     cenario_reaplica("md-block rerun", "md-block")
     cenario_reaplica("md-block written by an older engine", "md-block",
                      "\n\n" + MARCADOR + "\nRULE ONE\n" + MARCADOR + "\n")
+
+    print("")
+    print("=" * 78)
+    print("Behavioral parity: append_if_selected")
+    print("=" * 78)
+
+    cenario_fragmento()
 
     print("")
     print("RESULT: %d OK, %d FAIL" % (_ok, _fail))

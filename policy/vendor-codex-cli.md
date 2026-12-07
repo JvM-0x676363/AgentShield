@@ -49,6 +49,16 @@ sources, feature flags, network access rules and command execution rules.
 Command rules belong in `requirements.toml`; current Codex clients ignore a
 `[rules]` section in `managed_config.toml`.
 
+The MCP allowlist in `requirements.toml` is empty by default, so no server
+starts. A user can still add one to `config.toml`; it is listed as
+`disabled: requirements` and never launched. An entry under
+`[mcp_servers.<name>.identity]` with `command = "<binary>"` enables a server
+only when both its name and its command match. The command is compared as
+written: `/usr/local/bin/semgrep` does not match `semgrep`. The optional
+code-quality template adds such an entry for `semgrep`. On Unix it also
+defines the server in `managed_config.toml`; on Windows the developer
+registers it with `codex mcp add semgrep -- semgrep mcp`.
+
 Codex 0.138.0+ is mandatory in this deployment. Permission profiles are the
 current interface; `security_workspace` is the default and raw built-in
 profiles are intentionally unavailable, so the filesystem denials cannot be

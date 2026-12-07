@@ -170,12 +170,16 @@ can override a specific permission.
 
    A Claude Mod must also meet the admission requirements in
    `docs/CLAUDE-MODS.md`.
-5. **Per-vendor MCP templates:** the `code-quality` template is already opt-in
-   for Claude and Antigravity. For Codex, the item 1 evidence is in: the
-   managed empty allowlist disables user-added servers, so a Codex template
-   also needs a managed allowlist entry, not only a user entry. What remains
-   is a TOML merge strategy that does not touch the developer's
-   `config.toml`.
+5. **Per-vendor MCP templates: Codex done.** The `code-quality` template now
+   covers Codex as well as Claude and Antigravity. When it is selected,
+   `codex-managed` appends a `semgrep` allowlist entry to `requirements.toml`
+   through `append_if_selected`. On Linux and macOS it also defines the server
+   in `/etc/codex/managed_config.toml`. Windows Codex ignores that file, so the
+   developer registers the server once with `codex mcp add semgrep -- semgrep
+   mcp`. AgentShield still never writes `config.toml`. A disposable WSL run
+   with Codex 0.174.0 confirmed the identity rule: a server starts only when
+   both its name and its command match the allowlist entry, and the
+   managed_config.toml definition starts only while the entry is present.
 
 ### Ongoing maintenance
 

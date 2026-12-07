@@ -1,0 +1,9 @@
+# Optional code-quality template (selector: template-code-quality, alias
+# mcp-semgrep). Appended to the Unix managed_config.toml only when the template
+# is selected, so the server needs no registration in config.toml. Windows
+# Codex ignores managed_config.toml; there, run:
+#   codex mcp add semgrep -- semgrep mcp
+[mcp_servers.semgrep]
+command = "semgrep"
+args = ["mcp"]
+env = { SEMGREP_RULES = "p/default" }
