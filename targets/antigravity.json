@@ -194,7 +194,11 @@
         "toolPermission": "proceed-in-sandbox",
         "enableTerminalSandbox": true,
         "allowNonWorkspaceAccess": false
-      }
+      },
+      "omitted_at_zero": [
+        "allowNonWorkspaceAccess"
+      ],
+      "$notes": "The Antigravity CLI declares these settings with Go's omitempty, so it drops allowNonWorkspaceAccess from settings.json whenever the value is false, the documented default; CLI 1.5.25 removed it at startup. The installer still writes the key to state the intent, and verify-install accepts its absence as false. A value of true is never omitted and is reported as a developer choice."
     },
     {
       "dest": {
