@@ -181,6 +181,78 @@ Still to record, with the client version:
 - **Claude Code, `strict`:** `curl` is refused, and `npm run` prompts.
 - **Antigravity, `strict`:** `npm run` prompts.
 
+### Test procedure (Windows)
+
+Run from the repository root in an elevated PowerShell. Every install below
+keeps `-McpTemplate code-quality`; drop it if the machine was installed
+without the template. Managed settings are read when a session starts, so
+open a **new** Claude Code session after each install. Run the probes in the
+default permission mode, not auto or bypass: auto mode may run an unmatched
+command without asking, which would hide the result of step 3.
+
+**0. Record the versions and create the probe project.**
+
+```powershell
+claude --version
+$probe = Join-Path $env:TEMP "agentshield-profile-probe"
+New-Item -ItemType Directory -Force $probe | Out-Null
+Set-Content -Encoding ascii (Join-Path $probe "package.json") '{"name":"probe","version":"1.0.0","scripts":{"probe":"node -e \"console.log(1)\"","test":"node -e \"console.log(2)\""}}'
+```
+
+Record the Antigravity version from its About dialog.
+
+**1. Claude Code and Antigravity, `strict`.**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\install.ps1 -PolicyProfile strict -McpTemplate code-quality
+powershell -NoProfile -File .\scripts\windows\Test-AgentShieldManaged.ps1 -OutputMode Json
+```
+
+The detector must report `"profile":"strict"` with no failed check. In a new
+Claude Code session opened in the probe folder, ask it to run each command:
+
+| Command | Expected |
+|---|---|
+| `curl --version` | Refused by a deny rule; no approval prompt is offered |
+| `npm run probe` | Approval prompt |
+| `npm test` | Approval prompt |
+
+In Antigravity, open the probe folder and ask the agent to run `npm run
+probe`. Expected: an approval request.
+
+**2. Control, `balanced`.** Reinstall with `-PolicyProfile balanced`, open new
+sessions, and repeat. Expected: `curl --version` prompts instead of being
+refused, and `npm run probe` runs without a prompt in both clients. This shows
+the step 1 result comes from the profile.
+
+**3. Claude Code, `developer`.** Add two rules to the `allow` list of your own
+`~/.claude/settings.json`: `Bash(hostname:*)`, which no managed rule matches,
+and `Bash(curl:*)`, which the managed `ask` list matches.
+
+1. Still on `balanced`, open a new session and ask it to run `hostname` and
+   `curl --version`. Expected: both prompt, because the managed lock ignores
+   the user allow rules.
+2. Reinstall with `-PolicyProfile developer`, confirm the detector reports
+   `"profile":"developer"`, and open a new session.
+3. Ask again. Expected: `hostname` runs without a prompt, and
+   `curl --version` still prompts, because the managed `ask` wins over a user
+   `allow`.
+
+**4. Restore.** Remove the two test rules from `~/.claude/settings.json`,
+reinstall with `-PolicyProfile balanced`, confirm the detector reports
+`"profile":"balanced"`, and delete the probe folder.
+
+The `strict` install in step 1 also adds `npm run` and `npm test` to the
+`ask` list of `~/.claude/settings.json` and Antigravity's user settings. The
+user-scope merge never removes rules, so they stay there after step 4. That
+is the documented behavior (see "User scope keeps rules it already has"). Remove
+them by hand if you want the user files back to `balanced`.
+
+Record for each step: the date, the client versions, the detector's
+`profile`, and the observed result next to the expected one. A result that
+differs from the table is a finding to fix before this section is marked
+done.
+
 ## Per-user profiles
 
 The managed layer is machine-wide, so one profile per machine is the only
