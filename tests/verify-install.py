@@ -224,9 +224,16 @@ def ver_merge_missing_keys(spec, dst):
     d, err = read_json_file(dst)
     if not chk(d is not None, "  valid JSON", err or ""):
         return
-    missing = [k for k in spec["payload"] if k not in d]
+    # A client that drops a key holding its zero value (Go's omitempty) leaves
+    # it absent; absence then means the zero value the package wrote.
+    omitted = [k for k in spec.get("omitted_at_zero", [])
+               if k not in d and spec["payload"].get(k) in (False, "", 0)]
+    missing = [k for k in spec["payload"] if k not in d and k not in omitted]
     chk(not missing, "  %d key(s) applied" % len(spec["payload"]),
         missing or "")
+    if omitted and OUTPUT_MODE == "Console" and not QUIET:
+        print("  %s[info]%s   absent, read as the zero value the client omits  %s--  %s%s"
+              % (_D, _N, _D, ", ".join(omitted), _N))
     for k, v in spec["payload"].items():
         if k in d and d[k] != v:
             chk(False, "  %s: developer value takes precedence" % k,

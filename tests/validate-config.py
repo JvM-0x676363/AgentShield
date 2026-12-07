@@ -781,6 +781,34 @@ if "antigravity" in manifests:
           and _anti_defaults.get("allowNonWorkspaceAccess") is False,
           "  antigravity: defaults retain sandbox and block extra-workspace access",
           _anti_defaults)
+    # The CLI drops allowNonWorkspaceAccess at false (omitempty), so the spec
+    # must say so, or verify-install reports a missing key after every launch.
+    _anti_omit = next((f.get("omitted_at_zero", []) for f in _anti_specs
+                       if f.get("strategy") == "merge-missing-keys"
+                       and f.get("payload", {}).get("toolPermission")
+                       == "proceed-in-sandbox"), [])
+    check("allowNonWorkspaceAccess" in _anti_omit,
+          "  antigravity: allowNonWorkspaceAccess is declared omitted at zero", _anti_omit)
+
+# omitted_at_zero: absence on disk is read as the payload's zero value. That is
+# only sound for keys the package writes as a zero value, on merge-missing-keys.
+for _id, _t in sorted(manifests.items()):
+    for _i, _f in enumerate(_t.get("files", [])):
+        if "omitted_at_zero" not in _f:
+            continue
+        _oz = _f["omitted_at_zero"]
+        _pl = _f.get("payload") if isinstance(_f.get("payload"), dict) else {}
+        check(_f.get("strategy") == "merge-missing-keys",
+              "%s[%d]: omitted_at_zero only on merge-missing-keys" % (_id, _i))
+        check(isinstance(_oz, list) and _oz
+              and all(k in _pl and _pl[k] is not True and _pl[k] in (False, "", 0)
+                      for k in _oz),
+              "%s[%d]: omitted_at_zero names payload keys written as a zero value" % (_id, _i),
+              {k: _pl.get(k) for k in (_oz if isinstance(_oz, list) else [])})
+_vi_mmk = re.search(r"def ver_merge_missing_keys\(.*?(?=\ndef )", read("tests/verify-install.py"), re.S)
+check(bool(_vi_mmk) and 'spec.get("omitted_at_zero"' in _vi_mmk.group(0)
+      and "k not in omitted" in _vi_mmk.group(0),
+      "verify-install reads omitted_at_zero inside the merge-missing-keys check")
 
 # =============================================================================
 section("5. Permission rules (syntax and coherence)")

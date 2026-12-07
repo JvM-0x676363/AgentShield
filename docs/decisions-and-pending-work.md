@@ -156,22 +156,6 @@ can override a specific permission.
    gives the manual app setup. Still open: whether the app reads
    `~/.gemini/GEMINI.md` and `~/.gemini/config/mcp_config.json`. Revisit if
    Antigravity documents a settings file or an admin layer for the app.
-2c. **Antigravity CLI on Windows: finding, 7 December 2026.** In Windows
-   shells the CLI matches command rules against the whole line (CLI 1.5.8+),
-   so the prefix rules in `targets/antigravity.json` do not catch commands
-   with arguments: CLI 1.5.25 ran `curl --version` despite `command(curl)` in
-   deny, and refused it with `command(regex:curl( .*)?)`. **Fixed:** the
-   manifest field `command_regex_by_os` makes both engines rewrite the
-   Antigravity command rules to full-line regex on Windows, after the profile
-   patch. Validator section 7b2 checks the wiring and the Windows render.
-   Verified with CLI 1.5.25 under `strict`.
-2d. **Antigravity CLI drops `allowNonWorkspaceAccess`: open.** The installer
-   writes `allowNonWorkspaceAccess: false`, and CLI 1.5.25 removes the key
-   when it rewrites `settings.json` at startup, so `verify-install.py`
-   reports it missing after every CLI launch. The documented default is off,
-   so access is probably unchanged. Find out whether the CLI drops keys at
-   their default or no longer knows this key, then adjust the target or the
-   verifier.
 
 ### Product evolution
 
@@ -179,8 +163,10 @@ can override a specific permission.
    selects `strict`, `balanced` (default), or `developer`, as defined in
    [DEPLOYMENT-PROFILES.md](DEPLOYMENT-PROFILES.md). `developer` is allowed on
    hosts where the developer is a local administrator: AgentShield serves both
-   individual developers and companies. Runtime evidence on real clients is
-   still pending.
+   individual developers and companies. Released in v1.3.0. Runtime
+   evidence: `strict` is verified on Windows in Claude Code 2.1.337 and the
+   Antigravity CLI 1.5.25; the `balanced` control, `developer`, and the
+   restore steps of the procedure are still pending.
 4. **Plugin templates:** keep plugins disabled by default. Create
    `PluginTemplate` only for an integration that meets every point below:
    - **Source:** the vendor's official distribution or source reviewed in
@@ -227,38 +213,34 @@ can override a specific permission.
    `python tests/validate-config.py`, `python tests/parity-behavior.py`, and
    `git diff --check`.
 
-### Drafted in an unmerged workspace, now resolved on `main`
-
-These were written in a local working tree that was never merged. A review on
-7 December 2026 confirmed that `main` did not contain them. Each was then
-resolved in its own pull request, as recorded below.
-
-8. **Dependency-audit allowlist across vendors: decided, narrower than the
-   draft.** The `allow_dependency_audits` intent in `policy/policy.json` allows
-   `npm audit` and asks for `npm audit fix` in Claude Code (user and managed)
-   and Antigravity; `validate-config.py` enforces both. The rest of the draft
-   was rejected:
-   - `pnpm`, `yarn`, and `bun` stay under a whole-tool ask. The draft replaced
-     it with a subcommand list, which would stop prompting for `publish`,
-     `remove`, and other mutating subcommands in auto mode, and an allow rule
-     under the whole-tool ask would be dead. Flags such as `pnpm audit --fix`
-     can also appear anywhere in the command, which prefix rules cannot catch.
-   - Codex gets no allow rule: `requirements.toml` accepts only `prompt` and
-     `forbidden`, and the audit needs network that the managed sandbox closes.
-   - `pip install` stays forbidden in Codex; the draft had relaxed it to
-     prompt.
-9. **NIST/OWASP reference headers: done.** See "Normative references in
-   files". The SSDF practices cited per file are PO.5, PS.1, PW.4 and PW.5
-   for the runtime baseline, PO.5 and PS.1 for the Codex requirements, and
-   PO.3, PO.5 and PW.8 for the Codex managed defaults.
-10. **Rollback roadmap: done.** `docs/roadmap.md` now has a "Cross-platform
-    uninstall and rollback" section. It points to the receipt coverage in
-    `docs/SCRIPT-REFERENCE.md` instead of repeating it, and keeps the draft's
-    acceptance criteria.
-11. **Plugin template admission checklist: done.** The criteria are now
-    part of item 4.
-
 ## Completed in this review
+
+Closed backlog items, kept for their decisions:
+
+- **Antigravity CLI on Windows needs full-line rules (fixed in v1.3.0).** CLI
+  1.5.25 ran `curl --version` despite `command(curl)` in deny, because Windows
+  shells match the whole line. The manifest field `command_regex_by_os` makes
+  both engines write `command(regex:x( .*)?)` on Windows after the profile
+  patch; validator section 7b2 guards it.
+- **Antigravity CLI omits `allowNonWorkspaceAccess` at false.** The CLI
+  declares the setting with Go's `omitempty`, so it drops the key whenever it
+  is `false`, the documented default; CLI 1.5.25 removed it at startup.
+  Access is unchanged. The installer still writes the key, and
+  `verify-install.py` reads its absence as `false` through the manifest field
+  `omitted_at_zero`.
+- **Dependency-audit allowlist: decided narrower than the draft.** The
+  `allow_dependency_audits` intent allows `npm audit` and asks for
+  `npm audit fix` in Claude Code and Antigravity; `validate-config.py`
+  enforces both. `pnpm`, `yarn`, and `bun` stay under a whole-tool ask, since
+  a subcommand list would stop prompting for `publish` and other mutating
+  subcommands in auto mode and flags such as `pnpm audit --fix` can appear
+  anywhere in the line. Codex gets no allow rule (`requirements.toml` has only
+  `prompt` and `forbidden`, and the audit needs network the sandbox closes),
+  and `pip install` stays forbidden there.
+- **NIST/OWASP reference headers.** See "Normative references in files".
+- **Rollback roadmap.** `docs/roadmap.md` has a "Cross-platform uninstall and
+  rollback" section with the draft's acceptance criteria.
+- **Plugin template admission checklist.** Now part of item 4.
 
 - Reviewed Git, dependencies, Docker/Kubernetes, infrastructure, network, and
   arbitrary execution, with the aim of blocking real risk while preserving

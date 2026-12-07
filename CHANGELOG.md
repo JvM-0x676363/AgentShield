@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+- `verify-install.py` no longer reports `allowNonWorkspaceAccess` as missing
+  on Antigravity: the CLI drops the key while it is `false`, the documented
+  default. The new manifest field `omitted_at_zero` records that.
+
 ## 1.3.0 - 2026-12-07
 
 Upgrade note: on Windows, Antigravity CLI rules change form, so re-run the
