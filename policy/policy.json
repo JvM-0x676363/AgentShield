@@ -96,6 +96,15 @@
         "gitleaks"
       ]
     },
+    "allow_dependency_audits": {
+      "rationale": "A dependency audit without remediation only reports advisories, so it should not need approval. The remediation form changes the lockfile and must still ask. Only npm is allowed: pnpm, yarn and bun stay under a whole-tool ask, because narrowing that rule to subcommands would stop prompting for publish, remove and other mutating subcommands in auto mode, and flags such as pnpm audit --fix can appear anywhere in the command.",
+      "commands": [
+        "npm audit"
+      ],
+      "confirm": [
+        "npm audit fix"
+      ]
+    },
     "allow_common_dev_workflows": {
       "rationale": "Reduce approval fatigue in ordinary workflows so remaining prompts are meaningful. This is an operational concession, not a security classification: git add and npm run can change state or execute project scripts. Claude Code allows ordinary local git commit by operator decision; its common hook bypass forms are denied and amend still asks. Antigravity keeps commit approval because its command matching has not established safe automatic commits. Codex retains approval because its workspace profile protects .git and an allow rule would execute outside the sandbox.",
       "commands": [
@@ -170,6 +179,10 @@
         "expressable": true,
         "mechanism": "permissions.allow"
       },
+      "allow_dependency_audits": {
+        "expressable": true,
+        "mechanism": "permissions.allow, with the remediation form in permissions.ask"
+      },
       "allow_common_dev_workflows": {
         "expressable": true,
         "mechanism": "permissions.allow"
@@ -218,6 +231,11 @@
         "expressable": true,
         "mechanism": "approval_policy=on-request; operators may opt into Auto-review, but AgentShield does not distribute allow rules"
       },
+      "allow_dependency_audits": {
+        "expressable": false,
+        "gap": "requirements.toml accepts only prompt and forbidden decisions, so an allow rule cannot be distributed; the audit also needs registry network access, which the managed sandbox closes.",
+        "mitigation": "approval_policy=on-request asks before each audit that needs network; AgentShield does not distribute allow rules for Codex."
+      },
       "allow_common_dev_workflows": {
         "expressable": true,
         "mechanism": "approval_policy=on-request; operators may opt into Auto-review, but AgentShield does not distribute allow rules"
@@ -265,6 +283,10 @@
       "allow_scanners": {
         "expressable": true,
         "mechanism": "permissions.allow command()"
+      },
+      "allow_dependency_audits": {
+        "expressable": true,
+        "mechanism": "permissions.allow command(), with the remediation form in permissions.ask command()"
       },
       "allow_common_dev_workflows": {
         "expressable": true,
