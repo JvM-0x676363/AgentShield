@@ -73,6 +73,9 @@ Scope: mandatory baseline; optional templates cannot weaken it.
 Optional templates add their risk level, the need for explicit selection, and
 the access limits they preserve.
 
+This is the intended pattern. The policy files on `main` do not carry these
+headers yet (backlog item 9).
+
 ### Criteria for deny, ask/prompt, and allow
 
 | Category | Default decision |
@@ -154,17 +157,41 @@ can override a specific permission.
    `python tests/validate-config.py`, `python tests/parity-behavior.py`, and
    `git diff --check`.
 
+### Drafted in an unmerged workspace, not yet on `main`
+
+These were written in a local working tree that was never merged. A review on
+7 December 2026 confirmed that `main` does not contain them. Each needs its own
+pull request.
+
+8. **Dependency-audit allowlist across vendors.** `main` allows `npm audit`
+   for Claude Code only. The draft also allowed `pnpm`, `yarn`, and `bun`
+   audits without automatic remediation, added the equivalent Antigravity
+   entries, and put `pnpm install`/`add`/`update`/`exec` in ask. This changes
+   permissions, so the managed lists must stay a superset of the user lists.
+9. **NIST/OWASP reference headers** in `policy/core-runtime.md`,
+   `policy/policy.json`, and the Codex TOML files, following the pattern under
+   "Normative references in files". `core-runtime.md` must stay under the
+   validator's 4,000-character limit, and the Claude runtime rule must be
+   regenerated.
+10. **Rollback roadmap.** `docs/roadmap.md` on `main` has no uninstall or
+    rollback section. The draft defined acceptance criteria: separating
+    uninstall from rollback, bounded per-run state, conflict reporting instead
+    of overwriting user edits, and testing across platforms, users, and WSL.
+    Update it to reflect the receipt coverage that `main` already documents in
+    `docs/SCRIPT-REFERENCE.md` before publishing.
+11. **Plugin template admission checklist.** Expand item 4 with the drafted
+    criteria: an official or reviewed source, a pinned version or digest, a
+    capability inventory, minimum permissions, a dry-run and rollback path,
+    baseline-preservation tests, documented risk, and an explicit selection
+    flag.
+
 ## Completed in this review
 
 - Reviewed Git, dependencies, Docker/Kubernetes, infrastructure, network, and
   arbitrary execution, with the aim of blocking real risk while preserving
   productivity.
-- Dependency audits without automatic remediation are standardized allowlist
-  entries across Claude, Codex, and Antigravity.
 - MCPs were moved out of the baseline into opt-in templates for the vendors
   that offer a safe configuration; plugins stay disabled by default.
-- NIST/OWASP references were added to the headers of the central policy and
-  documentation sources, and duplicated documentation was fixed.
 
 ## Proposed profile contract
 
