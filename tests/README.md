@@ -54,6 +54,12 @@ runs Gitleaks secret checks and Trivy IaC and dependency checks. Results use
 [the script reference](../docs/SCRIPT-REFERENCE.md#local-security-scan) for
 platform commands and exit codes.
 
+In staged mode, the Trivy configuration scan reads only the staged IaC files,
+from the index, so committed files elsewhere in the repository and unstaged
+edits do not change the result. To check this with disposable repositories,
+run `python tests/scanner-staged-iac.py`. It needs `git` and `trivy` on PATH,
+reports `ENVIRONMENT_BLOCKED` without them, and is not part of CI.
+
 For Windows endpoint-management detection, run
 `Test-AgentShieldManaged.ps1`. It verifies the machine-managed controls without
 Python or user-profile access; use `verify-install.py` for the full endpoint

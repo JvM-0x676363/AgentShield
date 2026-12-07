@@ -318,5 +318,7 @@ bash scripts/unix/agent-shield-scan.sh --path . --output-mode Json
 
 Use `-Staged` on Windows or `--staged` on Unix when running the engine directly
 from a Git hook. The installed audit-only hook invokes this mode and still exits
-zero. A separately managed remote pipeline is responsible for any blocking
+zero. In this mode, the Trivy configuration scan covers only the staged IaC
+files, read from the index, so the result reflects the commit and not other
+files in the repository or unstaged edits. A separately managed remote pipeline is responsible for any blocking
 merge or release decision.

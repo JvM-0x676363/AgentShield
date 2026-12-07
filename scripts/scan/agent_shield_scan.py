@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -70,6 +71,38 @@ def staged_names(root):
     return names
 
 
+def export_staged(root, names, destination):
+    """Write the staged (index) content of names under destination.
+
+    Scanning the index rather than the working tree checks exactly what will be
+    committed, and never pulls in unrelated files elsewhere in the repository.
+    Returns False if any entry cannot be exported safely.
+    """
+    base = destination.resolve()
+    for name in names:
+        target = (base / name).resolve()
+        if base not in target.parents:
+            return False
+        try:
+            completed = subprocess.run(
+                ["git", "show", ":" + name],
+                cwd=str(root),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+        except OSError:
+            return False
+        if completed.returncode != 0:
+            return False
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(completed.stdout)
+        except OSError:
+            return False
+    return True
+
+
 def has_dependency_manifest(scan_path):
     if scan_path.is_file():
         return scan_path.name.lower() in DEPENDENCY_FILES
@@ -115,17 +148,32 @@ def scan_trivy(root, scan_path, staged):
     if not binary:
         return result("trivy", "environment_blocked", detail="binary_not_found")
     names = staged_names(root) if staged else []
-    scan_config = not staged or any(Path(name).suffix.lower() in IAC_SUFFIXES for name in names)
+    staged_iac = [name for name in names if Path(name).suffix.lower() in IAC_SUFFIXES]
+    scan_config = not staged or bool(staged_iac)
     scan_dependencies = (any(Path(name).name.lower() in DEPENDENCY_FILES for name in names)
                          if staged else has_dependency_manifest(scan_path))
     outcomes = {}
 
-    if scan_config:
+    def config_scan(target):
         code = run([
             binary, "config", "--severity", "HIGH,CRITICAL", "--exit-code", "2",
-            "--quiet", "--skip-version-check", "--skip-check-update", str(scan_path),
+            "--quiet", "--skip-version-check", "--skip-check-update", str(target),
         ], cwd=root)
-        outcomes["config"] = "findings" if code == 2 else "clean" if code == 0 else "environment_blocked"
+        return "findings" if code == 2 else "clean" if code == 0 else "environment_blocked"
+
+    if scan_config and staged:
+        # Scan only the staged IaC files. Scanning the whole repository here
+        # reported findings from files the commit does not touch.
+        export_dir = Path(tempfile.mkdtemp(prefix="agentshield-staged-"))
+        try:
+            if export_staged(root, staged_iac, export_dir):
+                outcomes["config"] = config_scan(export_dir)
+            else:
+                outcomes["config"] = "environment_blocked"
+        finally:
+            shutil.rmtree(str(export_dir), ignore_errors=True)
+    elif scan_config:
+        outcomes["config"] = config_scan(scan_path)
 
     if scan_dependencies:
         dependency_target = root if staged else scan_path
