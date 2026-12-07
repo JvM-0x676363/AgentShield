@@ -12,7 +12,7 @@ the current vendor behavior.
 AgentShield does not install, enable, or distribute executable Claude Mods by
 default. Managed permissions, sandboxing, reviewed instructions, local scans,
 and the CI gate remain the security controls. A Mod is optional application
-code and must not be presented as enforcement.
+code. Do not present it as enforcement.
 
 This keeps the default deployment small and avoids silently expanding the code
 that can access a developer workstation. It also preserves the current
@@ -66,15 +66,15 @@ version. Its complete contract is:
   pane. Render only the timestamp, overall state, and scanner state enum. Do not
   render paths, command arguments, scan details, source content, or raw tool
   output.
-- Do not make network requests, run a child process, write a file, enumerate
-  directories, dynamically import code, rewrite prompts, or alter a permission
-  result.
+- Do not make network requests. Do not run a child process or write a file.
+- Do not enumerate directories or import code dynamically.
+- Do not rewrite prompts or change a permission result.
 - Install only from a reviewed local artifact through an explicit user action.
   Uninstalling the plugin must restore the standard Claude Code behavior with
   no retained configuration or data.
 
 The source uses only the vendor session, command, and UI-render events. Its
-`$` API allowance is limited to `$.command.register`, `$.env.get`, `$.fs.read`,
+`$` API calls are only `$.command.register`, `$.env.get`, `$.fs.read`,
 `$.ui.open`, and `$.ui.resolve`. It does not intercept tools or permissions.
 
 The bundled synthetic tests cover a valid clean state, malformed JSON, and
@@ -88,8 +88,8 @@ the prototype in an approved non-production profile in that case.
    isolated, non-production profile.
 2. Validate the no-dependency local prototype against synthetic scan-state
    fixtures only.
-3. Verify that malformed input fails closed to an unavailable display and that
-   the Mod cannot change a tool or permission outcome.
+3. Verify that malformed input fails closed to an unavailable display. Verify
+   that the Mod cannot change a tool or permission outcome.
 4. Confirm it complements the existing statusline rather than duplicating it.
    If it does not improve visibility materially, do not ship it.
 5. If it passes, publish source and tests in a separate opt-in package. Do not
@@ -97,23 +97,23 @@ the prototype in an approved non-production profile in that case.
 
 ## Admission requirements for an optional Mod
 
-Before a Mod can be offered as an opt-in plugin, all of the following must be
-true:
+AgentShield can offer a Mod as an opt-in plugin only when all of these
+conditions are true:
 
 1. Pin the supported Claude Code version range and document the tested event
    API. Treat vendor API changes as a compatibility event.
 2. Keep all source in this repository, with no generated or downloaded
-   runtime code and no package install scripts. Lock and review every build
-   dependency if a build is required.
-3. Prohibit network clients, child-process execution, shell invocation,
-   dynamic imports, permission approvals, prompt rewrites, and writes outside
-   the plugin's own temporary build output.
-4. Add tests that prove the Mod only consumes a synthetic scan-state record
-   and that malformed input renders a safe unavailable state.
+   runtime code and no package install scripts. If the Mod needs a build,
+   lock and review every build dependency.
+3. Prohibit network clients, child processes, shell calls, and dynamic
+   imports. Prohibit permission approvals and prompt rewrites. Prohibit writes
+   outside the plugin's own temporary build output.
+4. Add tests that prove that the Mod reads only a synthetic scan-state record.
+   Add tests that prove that malformed input shows a safe unavailable state.
 5. Make installation explicit and reversible. Never install from a third-party
    marketplace or through a remote installer as part of AgentShield deploy.
-6. On managed Team or Enterprise environments, retain Anthropic's `sec-default`
-   Mod when custom load order is configured, as the vendor requires.
+6. On managed Team or Enterprise environments with a custom load order, keep
+   Anthropic's `sec-default` Mod. The vendor requires it.
 
 ## Non-goals
 

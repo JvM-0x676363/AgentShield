@@ -71,9 +71,9 @@ creation and write timestamps, and the added key names without copying prior
 content. Preview reconstructs the prior bytes and checks the hash. Apply
 rechecks the installed bytes under an exclusive file handle, restores the
 prior bytes and timestamps, and reports a partial failure if restoration fails
-after writing begins. In experimental receipt mode, Windows preserves an
-existing JSON file that is noncanonical or exceeds the 1 MiB receipt limit;
-that file receives no inverse receipt because no change was made.
+after writing begins. In experimental receipt mode, Windows keeps an existing
+JSON file that is noncanonical or larger than the 1 MiB receipt limit. That
+file gets no inverse receipt, because nothing changed.
 On Windows and Unix, an existing canonical Claude permissions JSON can receive a
 `json_list_append` receipt when every affected list already exists and the
 merge changes no other field. The receipt keeps each list's prior length and
@@ -96,13 +96,14 @@ between those steps, the marker blocks batch apply for operator review.
 In experimental mode, installers also mark pre-existing hook, scanner runner,
 and Git template files before replacing them. Their prior bytes
 are not stored in receipts, so they remain manual-review items.
-New hook and scanner destinations receive a provisional marker before copying;
-the marker is cleared only after their created-file receipt is recorded. An
-interrupted copy therefore blocks batch apply instead of disappearing from its
-coverage report.
-The Git configuration pair also receives a provisional marker before either
-key is changed. A failed Git write or receipt write leaves that marker for
-manual review; it is cleared only after the matching inverse receipt is saved.
+The installer writes a provisional marker for each new hook and scanner
+destination before it copies the file. It clears the marker only after it
+records the created-file receipt. Thus an interrupted copy blocks batch apply.
+It does not disappear from the coverage report.
+The installer also writes a provisional marker for the Git configuration pair
+before it changes either key. If a Git write or a receipt write fails, the
+marker stays for manual review. The installer clears it only after it saves
+the matching inverse receipt.
 
 The Windows source-checkout pilot also recognizes the Claude managed status
 line from the first public AgentShield revision. If its current SHA-256 matches
@@ -127,9 +128,9 @@ run and reports how many receipts were already applied. Keep the receipt
 directory for operator review; this remains a partial rollback, not a complete
 uninstall.
 
-When batch preview is blocked by `manual_review`, keep its receipts and
-resolve the affected destinations from a verified earlier copy or another
-documented recovery source. After reviewing every item, the operator can
+When `manual_review` blocks batch preview, keep its receipts. Repair the
+affected destinations from a verified earlier copy or from another documented
+recovery source. After reviewing every item, the operator can
 preview and apply each `ready` receipt individually with `-Receipt <file>` on
 Windows or `--receipt <file>` on Unix. Recheck each individual preview before
 apply, restore the Git configuration pair before removing newly created hook
@@ -211,8 +212,8 @@ the checkout read-only, and removes the container at exit. It creates two
 disposable accounts inside the container and checks file ownership, each
 account's access to its own profile, denial of cross-profile reads, and denial
 of receipt-directory access. It then runs the same clean and blocked batch
-rollback scenarios. The fixture evidence exists only until the container is
-removed. This test does not exercise host user accounts or macOS.
+rollback scenarios. The fixture evidence stays only until you remove the
+container. This test does not exercise host user accounts or macOS.
 
 `-Only` filters AI configuration only. Git hooks, scanner tools, and VS Code
 extensions remain separate layers controlled by their dedicated flags.
@@ -320,7 +321,7 @@ bash scripts/unix/agent-shield-scan.sh --path . --output-mode Json
 
 Use `-Staged` on Windows or `--staged` on Unix when running the engine directly
 from a Git hook. The installed audit-only hook invokes this mode and still exits
-zero. In this mode, the Trivy configuration scan covers only the staged IaC
-files, read from the index, so the result reflects the commit and not other
-files in the repository or unstaged edits. A separately managed remote pipeline is responsible for any blocking
-merge or release decision.
+zero. In this mode, the Trivy configuration scan reads only the staged IaC
+files from the index. The result therefore shows the commit, not other files
+in the repository or unstaged edits. A separately managed remote pipeline
+makes each blocking merge or release decision.

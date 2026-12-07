@@ -1,8 +1,8 @@
 # Architecture and policy model
 
-AgentShield uses defense in depth. It separates useful developer defaults from
-controls that must be applied by an administrator and from controls that must
-remain on the server side.
+AgentShield uses defense in depth. It has three layers. Developers can change
+the first layer. Only an administrator can change the second layer. The
+organization controls the third layer on the server.
 
 | Layer | Purpose | Strength |
 |---|---|---|
@@ -10,13 +10,81 @@ remain on the server side.
 | Managed configuration | Product-specific settings and Codex requirements | Product-dependent enforcement |
 | Remote CI/CD | Organization-managed review, SAST, secret scanning, dependency and release gates | Authoritative when configured by the organization |
 
-The `targets/` manifests declare what is installed. `policy/` holds intent,
-runtime guidance, vendor notes, and payloads. The PowerShell and Python engines
-apply the same contract for Windows and Unix endpoints; parity tests verify
-their shared behavior.
+```mermaid
+flowchart TB
+    subgraph endpoint["Developer endpoint"]
+        user["User configuration<br/>~/.claude, ~/.codex, ~/.gemini, VS Code<br/><i>advisory: the developer can edit it</i>"]
+        managed["Managed configuration<br/>Program Files, ProgramData, /etc<br/><i>enforced: needs administrator rights</i>"]
+        hook["Pre-commit hook<br/><i>audit only: it never blocks</i>"]
+    end
+    subgraph server["Organization server"]
+        ci["Remote CI/CD gates<br/><i>authoritative: blocks the merge</i>"]
+    end
+    managed -->|"overrides"| user
+    user --> hook
+    hook -->|"push"| ci
+```
 
-The pre-commit hook is intentionally audit-only. It gives fast local feedback;
-it is not a substitute for a separately managed remote blocking gate.
+The manifests in `targets/` tell what to install. `policy/` holds the intent,
+the runtime guidance, the vendor notes, and the payloads. The PowerShell
+engine and the Python engine apply the same contract on Windows and on Unix.
+Parity tests compare the bytes that the two engines write.
+
+The pre-commit hook only audits. It gives fast local feedback. It does not
+replace a remote gate that blocks.
+
+## Install flow
+
+The installer applies the machine scope first and the user scope second. A
+user target that declares `superseded_by` can then see the managed file and
+skip its own copy. Thus the agent does not load the same guidance two times.
+
+```mermaid
+flowchart LR
+    entry["install.ps1 / install.sh<br/>deploy.ps1 / deploy.sh"] --> engine["Engine<br/>ApplyTargets.ps1 / apply_targets.py"]
+    engine --> machine["1. Machine scope<br/>claude-managed, codex-managed<br/><i>needs administrator</i>"]
+    machine --> user["2. User scope<br/>claude-code, codex-user,<br/>antigravity, vscode"]
+    user --> extras["3. Scanners, VS Code extensions,<br/>global Git hook"]
+    machine -. "managed CLAUDE.md exists" .-> skip["user CLAUDE.md block<br/>removed (superseded_by)"]
+```
+
+## Engine pipeline
+
+Each file entry in a manifest goes through the same steps in both engines. If
+a step finds an error, the target fails and the engine writes nothing.
+
+```mermaid
+flowchart LR
+    m["Manifest file entry"] --> os["Select the OS<br/>dest, payload_by_os"]
+    os --> p["profile_patch<br/>strict / balanced / developer"]
+    p --> r["command_regex_by_os<br/>Antigravity on Windows"]
+    r --> s["Strategy<br/>overwrite, md-block, remove,<br/>merge-permission-lists,<br/>merge-mcp, merge-missing-keys"]
+    s --> d["stricter_list_wins<br/>one list per rule"]
+    d --> w["Write the file<br/>backup or rollback receipt"]
+```
+
+## Where the installer writes
+
+The diagram shows the Windows paths. The Linux and macOS paths are in the
+manifests and in [PLATFORMS.md](PLATFORMS.md).
+
+```mermaid
+flowchart TB
+    inst["AgentShield installer"]
+    subgraph machine["Machine scope (administrator)"]
+        cm["C:\Program Files\ClaudeCode\<br/>managed-settings.json, CLAUDE.md,<br/>agentshield-profile.json, statusline-security.py,<br/>vendor-claude-code.md, security-review-playbook.md<br/><i>managed-mcp.json is removed</i>"]
+        cx["C:\ProgramData\OpenAI\Codex\<br/>requirements.toml"]
+    end
+    subgraph userscope["User scope (each profile)"]
+        cl["~/.claude/<br/>settings.json, CLAUDE.md,<br/>vendor and reference files"]
+        co["~/.codex/<br/>AGENTS.md, vendor and reference files"]
+        ag["~/.gemini/<br/>GEMINI.md, antigravity-cli/settings.json,<br/>vendor and reference files"]
+        vs["%APPDATA%\Code\User\settings.json"]
+        gh["~/.git-hooks/pre-commit<br/>git config core.hooksPath"]
+    end
+    inst --> machine
+    inst --> userscope
+```
 
 ## Package layout
 
@@ -73,12 +141,22 @@ For deployment commands and post-install verification, see
 
 ## Distribution artifacts
 
-`scripts/windows/build-package.ps1` creates a deployment archive named
-`agent-shield.zip`. It contains only endpoint runtime payloads and is the file
-transferred by MDM or RTR. `-IncludeShell` adds the Linux/macOS runtime to that
-same deployment archive.
+`scripts/windows/build-package.ps1` creates a deployment archive with the
+name `agent-shield.zip`. It contains only the endpoint runtime payloads. MDM
+or RTR sends this file to the endpoints. `-IncludeShell` adds the Linux and
+macOS runtime to the same archive.
 
-`-IncludeFalconTemplates` and `-IncludeGpo` create a separate
-`agent-shield-integrations.zip`. It contains operator-side workflow templates
-with sanitized mock fixtures, Falcon RTR custom scripts and schemas, and/or
-GPO files. It must not be staged on an endpoint.
+`-IncludeFalconTemplates` and `-IncludeGpo` create a second archive,
+`agent-shield-integrations.zip`. It contains the operator workflow templates
+with sanitized mock fixtures, the Falcon RTR custom scripts and schemas, and
+the GPO files. Do not put this archive on an endpoint.
+
+```mermaid
+flowchart LR
+    src["Source checkout"] --> build["build-package.ps1"]
+    build --> a["agent-shield.zip<br/><i>endpoint payload</i>"]
+    build --> b["agent-shield-integrations.zip<br/><i>operator assets only</i>"]
+    a -->|"SHA-256 embedded in"| b
+    a --> ep["Endpoints<br/>MDM, Intune, RTR, SCCM"]
+    b --> op["Operator workstation<br/>Falcon, GPO"]
+```

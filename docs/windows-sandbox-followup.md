@@ -1,8 +1,8 @@
 # Windows sandbox follow-up
 
-This legacy path is retained for installer and validator compatibility. The
-current English incident record is [WINDOWS-SANDBOX.md](WINDOWS-SANDBOX.md).
+This old path stays because the installer and the validator refer to it.
+The current incident record is [WINDOWS-SANDBOX.md](WINDOWS-SANDBOX.md).
 
-The affected native Windows setup can fail during thread creation with a
-`setup refresh had errors` message after the elevated sandbox was provisioned.
-Do not weaken or disable the required sandbox as a workaround.
+On the affected native Windows setup, the elevated sandbox installs, but
+thread creation can fail with the message `setup refresh had errors`. Do not
+weaken or disable the required sandbox to work around it.
