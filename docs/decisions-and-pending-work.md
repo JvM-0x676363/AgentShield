@@ -105,39 +105,31 @@ can override a specific permission.
 
 ### Validate before distributing
 
-1. **Codex with no default MCP (high priority):** create a candidate
-   `requirements.toml` profile with no MCP server configured, and validate it
-   in WSL or a disposable environment. Approval requires confirming that Codex
-   starts, starts no MCP by default, and refuses an unlisted server. Until
-   then, the current Semgrep allowlist remains the managed boundary; it does
-   not install or start the server by itself.
+1. **Codex empty MCP allowlist: runtime evidence (high priority).** The
+   policy part is done. Since #11, `policy/codex-requirements.toml` and
+   `policy/codex-requirements-unix.toml` ship an explicit, empty
+   `[mcp_servers]` table, and `validate-config.py` fails if either file names
+   a server. The earlier candidate profile, which removed the table entirely,
+   is superseded and is not needed: keeping the table present is what keeps
+   MCP governance specified.
 
-   The candidate is
-   policy/codex-requirements-unix-no-mcp-candidate.toml (not yet on `main`).
-   It matches the active Unix baseline except that it has no mcp_servers
-   table. Only an administrator may run the test, in a disposable WSL instance
-   or with a confirmed local backup:
-
-       # In WSL, inside the AgentShield checkout.
-       sudo install -D -m 0600 /etc/codex/requirements.toml \
-         /etc/codex/requirements.toml.agentshield-backup
-       sudo install -m 0644 policy/codex-requirements-unix-no-mcp-candidate.toml \
-         /etc/codex/requirements.toml
+   What is still missing is evidence from a real client that the empty table
+   behaves as intended. Run this in a disposable WSL instance where the
+   AgentShield managed layer has been applied as root, so
+   `/etc/codex/requirements.toml` is the active Unix file:
 
        # The temporary directory preserves the user's configuration.
-       candidate_home="$(mktemp -d)"
-       trap 'rm -rf "$candidate_home"' EXIT
-       CODEX_HOME="$candidate_home" codex mcp list
-       CODEX_HOME="$candidate_home" codex mcp add rejected-probe -- /usr/bin/true
-       CODEX_HOME="$candidate_home" codex mcp list
+       probe_home="$(mktemp -d)"
+       trap 'rm -rf "$probe_home"' EXIT
+       CODEX_HOME="$probe_home" codex mcp list
+       CODEX_HOME="$probe_home" codex mcp add rejected-probe -- /usr/bin/true
+       CODEX_HOME="$probe_home" codex mcp list
 
-       # Restore the active policy immediately after collecting the exit codes.
-       sudo install -m 0644 /etc/codex/requirements.toml.agentshield-backup \
-         /etc/codex/requirements.toml
-
-   Approve only if Codex starts with the candidate, the first listing contains
-   no MCP, and adding rejected-probe fails because of managed policy. Do not
-   share personal configuration output, credentials, or user paths.
+   Record the Codex version, each exit code, and whether rejected-probe was
+   refused when added or listed but never started. Approve only if Codex
+   starts with the managed file, the first listing contains no MCP, and the
+   probe cannot run because of managed policy. Do not share personal
+   configuration output, credentials, or user paths.
 2. **WSL and the Windows sandbox:** run installation, deployment, and the
    detectors in WSL; record the result of the elevated Windows fallback
    without weakening it to `unelevated`.
@@ -150,8 +142,8 @@ can override a specific permission.
    `PluginTemplate` only when an integration's provenance, version, and
    permissions have been reviewed.
 5. **Per-vendor MCP templates:** the `code-quality` template is already opt-in
-   for Claude and Antigravity. Add Codex only after the empty-allowlist
-   validation and a TOML merge strategy that does not touch the developer's
+   for Claude and Antigravity. Add Codex only after the item 1 runtime
+   evidence and a TOML merge strategy that does not touch the developer's
    `config.toml`.
 
 ### Ongoing maintenance
