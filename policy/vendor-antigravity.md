@@ -39,6 +39,21 @@ of workspaces and rely on the terminal sandbox plus `allowNonWorkspaceAccess:
 false` as the containment boundary. This remains an audit-only layer because
 the user can edit its configuration.
 
+### Windows needs full-line rules
+
+In Windows shells (PowerShell, pwsh, cmd), the CLI matches every command rule
+against the whole line, from CLI 1.5.8 (app 2.33.0). A prefix rule such as
+`command(curl)` then matches only the bare `curl`, and `curl --version` falls
+through to the default for unmatched commands, which under
+`proceed-in-sandbox` runs it without a prompt. The documented way to cover a
+command and its arguments is a full-line regex, for example
+`command(regex:curl( .*)?)`. Observed with CLI 1.5.25 on 7 December 2026: the
+prefix rule let `curl --version` run, and the regex rule refused it.
+
+Until the Windows payload uses regex rules, the deny and ask command lists
+written here do not stop commands with arguments on Windows. Linux and macOS
+keep prefix matching.
+
 ### There is no managed layer
 
 This is the important difference. Antigravity documents **no admin or
@@ -72,9 +87,9 @@ Consequences, stated plainly rather than papered over:
 
 `~/.gemini/antigravity-cli/settings.json` is the CLI's settings file. The app
 keeps its agent permissions in its own settings UI, and the official
-documentation names no file for them. Observed on Windows with app 2.38.0 on
-7 December 2026: with `command(curl)` denied in that file, the app ran
-`curl --version` without a prompt. In the app, none of the permission rules,
+documentation names no file for them. Observed on Windows on 7 December
+2026: with `command(regex:curl( .*)?)` denied in that file, CLI 1.5.25 refused
+`curl --version` and app 2.38.0 ran it without a prompt. In the app, none of the permission rules,
 `toolPermission`, sandbox, or workspace keys this package writes take effect.
 
 To apply the baseline in the app, set it by hand:

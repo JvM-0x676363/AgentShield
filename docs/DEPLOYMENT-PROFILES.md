@@ -183,11 +183,16 @@ Still to record, with the client version:
 - **Claude Code, `developer`:** a user `allow` rule stops the prompt for an
   unmatched command but not for a managed `ask` command.
 - **Claude Code, `strict`:** `curl` is refused, and `npm run` prompts.
-- **Antigravity CLI, `strict`:** `npm run` prompts.
+- **Antigravity CLI, `strict`:** `npm run` prompts. Blocked on Windows until
+  the Windows payload uses full-line regex rules: CLI 1.5.25 ran
+  `npm run probe` and `curl --version` without a prompt, because the prefix
+  rules do not match a command with arguments there (see
+  `policy/vendor-antigravity.md`). Test it on Linux or macOS, or after that
+  fix.
 
-The Antigravity app was tested first and is out of scope: on 7 December 2026,
-app 2.38.0 ran `npm run probe` and `curl --version` without a prompt under
-`strict`, because the app does not read the CLI settings file. Claude Code
+The Antigravity app is out of scope: on 7 December 2026, app 2.38.0 ran
+`curl --version` even with `command(regex:curl( .*)?)` in deny, a rule the CLI
+honored, because the app does not read the CLI settings file. Claude Code
 2.1.337 under `strict` matched the expected results in step 1: `curl
 --version` was refused by the managed deny rule, and `npm run probe` and
 `npm test` asked for approval.
