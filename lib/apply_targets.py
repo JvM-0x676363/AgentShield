@@ -198,6 +198,52 @@ def apply_profile_patch(spec, profile):
     return novo
 
 
+REGEX_SPECIALS = "\\.^$|?*+()[]{}"
+
+
+def command_line_regex(rule):
+    """command(x) -> command(regex:x( .*)?), escaping x as a literal.
+
+    Antigravity matches command rules against the whole line in Windows
+    shells, so a prefix rule misses the command with arguments. Regex rules,
+    command(*) and non-command rules are returned unchanged.
+    """
+    if not (rule.startswith("command(") and rule.endswith(")")):
+        return rule
+    inner = rule[len("command("):-1]
+    if inner == "*" or inner.startswith("regex:"):
+        return rule
+    escaped = "".join("\\" + c if c in REGEX_SPECIALS else c for c in inner)
+    return "command(regex:" + escaped + "( .*)?)"
+
+
+def apply_command_regex_by_os(spec, os_key):
+    """Rewrites the listed command lists to full-line regex rules for os_key.
+
+    Runs after the profile patch, so profile_patch keeps naming the rules in
+    their prefix form on every OS.
+    """
+    paths = (spec.get("command_regex_by_os") or {}).get(os_key)
+    if not paths:
+        return spec
+    novo = copy.deepcopy(spec)
+    payload = novo.get("payload")
+    if not isinstance(payload, dict):
+        raise TargetError("command_regex_by_os requires a 'payload' object")
+    for dotted in paths:
+        node, key = _patch_node(payload, dotted)
+        if not isinstance(node[key], list):
+            raise TargetError(f"command_regex_by_os: '{dotted}' is not a list")
+        out = []
+        for item in node[key]:
+            rule = command_line_regex(item)
+            if rule in out:
+                raise TargetError(f"command_regex_by_os: '{rule}' repeated in '{dotted}'")
+            out.append(rule)
+        node[key] = out
+    return novo
+
+
 # --- io ----------------------------------------------------------------------
 
 def read_text(path):
@@ -729,6 +775,7 @@ def apply_target(target, root, home, os_key, dry_run):
             continue
         try:
             spec = apply_profile_patch(spec, PROFILE)
+            spec = apply_command_regex_by_os(spec, os_key)
             result = fn(spec, dst, root, dry_run)
             if dry_run:
                 result = dry_run_result(result)

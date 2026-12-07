@@ -47,7 +47,7 @@ sys.path.insert(0, os.path.join(
 try:
     from apply_targets import (  # noqa: E402
         PROFILES, SELECTED, TargetError, append_selected_fragments,
-        apply_payload_by_os, apply_profile_patch, current_os, dump_json, expand, filter_by_selector, load_all_targets,
+        apply_command_regex_by_os, apply_payload_by_os, apply_profile_patch, current_os, dump_json, expand, filter_by_selector, load_all_targets,
         read_text,
     )
 except ImportError as exc:  # pragma: no cover
@@ -316,6 +316,11 @@ def verify_target(target, home, os_key, require_admin):
             spec = apply_profile_patch(spec, PROFILE)
         except TargetError as exc:
             chk(False, "  profile_patch not applied", str(exc))
+            continue
+        try:
+            spec = apply_command_regex_by_os(spec, os_key)
+        except TargetError as exc:
+            chk(False, "  command_regex_by_os not applied", str(exc))
             continue
 
         name = os.path.basename(dst)

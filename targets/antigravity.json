@@ -171,7 +171,15 @@
             ]
           }
         }
-      }
+      },
+      "command_regex_by_os": {
+        "windows": [
+          "permissions.deny",
+          "permissions.ask",
+          "permissions.allow"
+        ]
+      },
+      "$notes": "In Windows shells Antigravity matches command rules against the whole line (CLI 1.5.8+), so command(curl) misses 'curl --version'. On Windows the engines rewrite each command(x) to command(regex:x( .*)?) after the profile patch; CLI 1.5.25 refused 'curl --version' with that form. Linux and macOS keep prefix rules, which match arguments there; the docs describe regex matching per whitespace-separated token on those shells, and a pattern with spaces is untested there."
     },
     {
       "dest": {

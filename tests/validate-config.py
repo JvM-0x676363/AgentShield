@@ -1990,6 +1990,82 @@ for _id, _t in sorted(manifests.items()):
                   "scope=%s" % _t.get("scope"))
 
 # =============================================================================
+section("7b2. command_regex_by_os: full-line Antigravity rules on Windows")
+# =============================================================================
+# In Windows shells Antigravity matches command rules against the whole line,
+# so command(curl) misses 'curl --version'. CLI 1.5.25 ran it with the prefix
+# rule and refused it with command(regex:curl( .*)?). The engines rewrite the
+# listed lists after the profile patch; each check below targets one way the
+# rewrite can silently stop happening.
+from apply_targets import apply_command_regex_by_os as _apply_regex  # noqa: E402
+
+# Wiring, anchored to the statement right after the profile patch in each
+# apply loop: a mention elsewhere in the file would not run the rewrite.
+check(re.search(r"spec = apply_profile_patch\(spec, PROFILE\)\n\s+spec = "
+                r"apply_command_regex_by_os\(spec, os_key\)\n\s+result = fn\(", py_engine),
+      "Python engine rewrites command rules right after the profile patch")
+check(re.search(r"\$spec = Get-ProfilePatchedSpec -Spec \$spec -ProfileName \$PolicyProfile\r?\n"
+                r"\s+\$spec = Get-CommandRegexSpec -Spec \$spec -Os \$Os\r?\n\s+\$msg = switch",
+                ps_engine),
+      "PowerShell engine rewrites command rules right after the profile patch")
+check(re.search(r"spec = apply_profile_patch\(spec, PROFILE\)\n(?:.*\n){0,4}?\s+spec = "
+                r"apply_command_regex_by_os\(spec, os_key\)", read("tests/verify-install.py")),
+      "verify-install applies command_regex_by_os after the profile patch")
+
+_ag_lists = ["permissions.deny", "permissions.ask", "permissions.allow"]
+_com_regex = []
+for _id, _t in sorted(manifests.items()):
+    for _i, _f in enumerate(_t.get("files", [])):
+        if "command_regex_by_os" not in _f:
+            continue
+        _com_regex.append(_id)
+        _cr = _f["command_regex_by_os"]
+        check(_t.get("tool") == "antigravity",
+              "%s[%d]: command_regex_by_os only on Antigravity rules" % (_id, _i),
+              "tool=%s" % _t.get("tool"))
+        check(isinstance(_cr, dict) and set(_cr) <= {"windows", "linux", "darwin"}
+              and all(isinstance(v, list) and v for v in _cr.values()),
+              "%s[%d]: command_regex_by_os maps OS names to path lists" % (_id, _i))
+        for _os, _paths in (_cr.items() if isinstance(_cr, dict) else []):
+            for _dotted in (_paths if isinstance(_paths, list) else []):
+                _no = _f.get("payload")
+                for _seg in str(_dotted).split("."):
+                    _no = _no.get(_seg) if isinstance(_no, dict) else None
+                check(isinstance(_no, list),
+                      "  %s: %s '%s' is a list in payload" % (_id, _os, _dotted))
+
+# The Antigravity permissions spec must rewrite all three lists on Windows and
+# none elsewhere, and every profile's Windows render must hold no prefix
+# command rule.
+_ag = manifests.get("antigravity", {})
+_ag_perm = [f for f in _ag.get("files", [])
+            if isinstance(f.get("payload"), dict) and "permissions" in f["payload"]]
+check(len(_ag_perm) == 1, "antigravity: one permissions spec", len(_ag_perm))
+for _f in _ag_perm[:1]:
+    _cr = _f.get("command_regex_by_os") or {}
+    check(sorted(_cr.get("windows") or []) == sorted(_ag_lists),
+          "antigravity: Windows rewrites deny, ask and allow", _cr.get("windows"))
+    check(not (set(_cr) - {"windows"}),
+          "antigravity: Linux and macOS keep prefix rules", sorted(_cr))
+    for _perfil in ("strict", "balanced", "developer"):
+        try:
+            _win = _apply_regex(_apply_patch(_f, _perfil), "windows")["payload"]["permissions"]
+        except Exception as _exc:  # TargetError or a malformed manifest
+            check(False, "  antigravity %s: Windows render" % _perfil, str(_exc))
+            continue
+        _prefixo = [r for k in ("deny", "ask", "allow") for r in _win.get(k, [])
+                    if r.startswith("command(") and r != "command(*)"
+                    and not r.startswith("command(regex:")]
+        check(not _prefixo, "  antigravity %s: no prefix command rule on Windows" % _perfil,
+              ", ".join(_prefixo[:5]))
+        check("command(regex:curl( .*)?)" in _win.get("deny", []),
+              "  antigravity %s: Windows deny holds the field-tested curl rule" % _perfil)
+        check("command(regex:git config --global core\\.hooksPath( .*)?)" in _win.get("deny", []),
+              "  antigravity %s: Windows rewrite escapes regex characters" % _perfil)
+check(bool(_com_regex), "targets using command_regex_by_os exist to verify",
+      ", ".join(sorted(set(_com_regex))))
+
+# =============================================================================
 section("7c. Identical JSON serialization across both engines")
 # =============================================================================
 # Section 7 compares the engines STRUCTURALLY -- which strategies each implements.
