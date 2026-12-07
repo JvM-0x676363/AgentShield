@@ -1,9 +1,19 @@
 # macOS smoke-test runbook
 
-This runbook records a repeatable, non-destructive check of the Unix runtime on
-a real macOS host. It does not turn macOS support into a validated claim by
-itself: retain the bounded evidence below and update the platform status only
-after a reviewer accepts the result.
+This runbook gives a repeatable, non-destructive check of the Unix runtime on
+a real macOS host. The run alone does not make macOS support validated. Keep
+the bounded evidence below. Change the platform status only after a reviewer
+accepts the result.
+
+```mermaid
+flowchart LR
+    pre["Preconditions<br/>Darwin, not root, Python 3"] --> src["Source validation<br/>validator, parity, rollback test"]
+    src --> dry["Dry-run<br/>install.sh, deploy.sh"]
+    dry --> scan["Scanner wrapper"]
+    scan --> close["Close the pilot<br/>reviewer accepts the evidence"]
+    pre -. "Python 3 missing" .-> stop["Stop"]
+    dry -. "dry_run not true, or exit code not 0" .-> inv["Investigate before any apply run"]
+```
 
 ## Scope and safety boundary
 
@@ -14,8 +24,8 @@ installs scanner tools, changes Git configuration, or creates a transcript.
 
 Do not use a developer's active profile for an apply test. Do not paste a user
 profile, scanner output, configuration file, environment variable, or command
-history into a ticket. The evidence requested here is limited to platform,
-tool availability, result status, exit code, and scanner names/statuses.
+history into a ticket. Record only the platform, the tool availability, the
+result status, the exit code, and the scanner names and statuses.
 
 ## Preconditions
 
@@ -44,9 +54,9 @@ python3 tests/parity-behavior.py
 python3 tests/rollback-created-file.py
 ```
 
-The expected configuration and parity outcomes are zero failures. The rollback
-test uses its own temporary fixtures; do not treat it as evidence that an
-existing user profile can be rolled back automatically.
+The configuration and parity checks must show zero failures. The rollback
+test uses its own temporary fixtures. It does not prove that an existing user
+profile can roll back automatically.
 
 ## Dry-run the user and managed paths
 
@@ -71,23 +81,24 @@ smoke test and requires investigation before any apply run.
 
 ## Check the local scanner wrapper
 
-Run the wrapper against the reviewed source checkout. It must not be treated as
-a clean result merely because a scanner or its offline database is missing.
+Run the wrapper on the reviewed source checkout. A missing scanner or a
+missing offline database does not give a clean result.
 
 ```bash
 bash scripts/unix/agent-shield-scan.sh --path . --output-mode Json
 ```
 
 Record only the final result's `status`, `exit_code`, and each scanner's name
-and status. `environment_blocked` is expected only when Gitleaks, Trivy, or
-the required offline Trivy database is unavailable; it is evidence of
-incomplete coverage, not a passing scan. `findings` must be reviewed through
-the scanner locally without exporting raw output.
+and status. The wrapper reports `environment_blocked` only when Gitleaks,
+Trivy, or the offline Trivy database is not available. That result shows
+incomplete coverage. It is not a passing scan. Review `findings` with the
+scanner on the local host. Do not export the raw output.
 
 ## Close the pilot
 
 Keep the run's revision, macOS version, CPU architecture, Python major/minor
 version, and the bounded results above. Do not change
-`docs/PLATFORMS.md` from “smoke test pending” until the evidence is reviewed.
+`docs/PLATFORMS.md` from “smoke test pending” before a reviewer accepts the
+evidence.
 An apply test, scanner installation, MDM rollout, or package release is a
 separate change with its own approval and rollback plan.

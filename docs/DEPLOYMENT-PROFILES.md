@@ -1,11 +1,12 @@
 # Deployment profiles
 
 Status: **implemented in the installers, engines, detectors, and
-validator.** Runtime evidence on real clients is still pending (see
-"Runtime evidence" below). This document defines the privilege differences
-that backlog item 3 in
+validator.** Windows runtime evidence exists for Claude Code and the
+Antigravity CLI. Linux and macOS runs are still pending (see "Runtime
+evidence" below). This document defines the privilege differences that
+backlog item 3 in
 [decisions-and-pending-work.md](decisions-and-pending-work.md) required
-before any profile shipped.
+before a profile shipped.
 
 ## Profiles
 
@@ -14,6 +15,33 @@ before any profile shipped.
 | `balanced` | The current baseline, unchanged. It is the default. |
 | `strict` | Fewer commands run without a prompt, and the network egress path is closed. |
 | `developer` | The same lists as `balanced`, but developers may add their own allow rules in Claude Code. |
+
+```mermaid
+flowchart LR
+    subgraph strict["strict"]
+        s1["curl, wget: <b>deny</b>"]
+        s2["npm run, npm test, cloud reads: <b>ask</b>"]
+        s3["Rules lock: <b>on</b>"]
+    end
+    subgraph balanced["balanced (default)"]
+        b1["curl, wget: <b>ask</b>"]
+        b2["npm run, npm test, cloud reads: <b>allow</b>"]
+        b3["Rules lock: <b>on</b>"]
+    end
+    subgraph developer["developer"]
+        d1["curl, wget: <b>ask</b>"]
+        d2["npm run, npm test, cloud reads: <b>allow</b>"]
+        d3["Rules lock: <b>off</b><br/>user allow rules apply"]
+    end
+    strict -->|"fewer prompts"| balanced -->|"developer rules"| developer
+```
+
+The diagram shows Claude Code. The Antigravity CLI denies `curl` and `wget`
+in every profile.
+
+All three profiles keep these controls. Bypass mode stays disabled. Hooks
+come only from the managed file. A managed `deny` or `ask` rule wins over a
+user `allow` rule.
 
 Selection is a single value per run: `-PolicyProfile` in the PowerShell
 entry points and `--policy-profile` in the shell and Python entry points.
@@ -52,14 +80,15 @@ Strict moves these from `allow` to `ask`:
   `kubectl config current-context`. They reveal account and cluster identity.
 
 Strict moves `Bash(curl:*)` and `Bash(wget:*)` from `ask` to `deny`. In
-`balanced` the egress path takes one approval; in `strict` it is closed. This
+`balanced`, the egress path needs one approval. In `strict`, the path is
+closed. This
 matches Codex, which already forbids both, and the Antigravity CLI settings,
 which already deny them.
 
 What `developer` changes: with `allowManagedPermissionRulesOnly` set to
 `false`, Claude Code also reads permission rules from user, project, and local
-settings. Rules from every scope are evaluated together, deny first, then ask,
-then allow. A developer's `allow` rule therefore cannot override a managed
+settings. Claude Code evaluates the rules of all scopes together: deny first,
+then ask, then allow. A developer's `allow` rule therefore cannot override a managed
 `deny` or `ask`. It only stops the prompt for a command that no managed rule
 matches. Bypass mode stays disabled, and hooks still come only from the
 managed file.
@@ -71,10 +100,10 @@ the managed status line, and the guidance files.
 
 These rules reach the Antigravity CLI only. The Antigravity app does not read
 `~/.gemini/antigravity-cli/settings.json`, so no profile changes the app; see
-`policy/vendor-antigravity.md` for the manual setup. The table names the
-rules in prefix form; on Windows the engines write each one as a full-line
-regex after the profile patch (`command(npm run)` becomes
-`command(regex:npm run( .*)?)`), because the CLI matches whole lines there.
+`policy/vendor-antigravity.md` for the manual setup. The table shows the
+rules in prefix form. On Windows, the CLI matches whole lines. The engines
+therefore write each rule as a full-line regex after the profile patch:
+`command(npm run)` becomes `command(regex:npm run( .*)?)`.
 
 | Control | `strict` | `balanced` | `developer` |
 |---|---|---|---|
@@ -103,9 +132,9 @@ the sandbox default.
 
 ### VS Code and optional templates
 
-VS Code settings do not vary by profile. Optional templates (`McpTemplate`
-and, later, `PluginTemplate`) are chosen separately and apply on top of any
-profile. A template cannot weaken the profile's deny or ask lists.
+VS Code settings do not change with the profile. You select the optional
+templates (`McpTemplate` and, later, `PluginTemplate`) separately. They apply
+on top of any profile. A template cannot weaken the profile's deny or ask lists.
 
 ## Invariants the validator enforces
 
@@ -131,7 +160,7 @@ engine's own `apply_profile_patch` and checks:
    profile to every engine call that writes, and reject an unknown value
    with exit code 2 before any work.
 
-Each of these checks was shown to `[FAIL]` when its defect was reintroduced.
+For each of these checks, a test put its defect back and saw `[FAIL]`.
 
 ## Implementation
 
@@ -139,9 +168,9 @@ Each of these checks was shown to `[FAIL]` when its defect was reintroduced.
   `developer`; `balanced` is the payload as written and carries no patch.
   Both engines apply it to a JSON payload before the strategy runs:
   - `remove` and `add` act on lists; `set` acts on scalars.
-  - The patch fails closed: an `add` item already present, or a `remove`
-    item that is missing, fails the target, so a stale patch cannot pass
-    silently.
+  - The patch fails closed. If an `add` item is already present, or a
+    `remove` item is missing, the target fails. Thus a stale patch cannot
+    pass silently.
   - `tests/parity-behavior.py` runs every profile on both engines and
     compares the bytes written, including the failure cases.
 - **User scope keeps rules it already has.** `merge-permission-lists` adds
@@ -154,10 +183,10 @@ Each of these checks was shown to `[FAIL]` when its defect was reintroduced.
   `stricter_list_wins`, so the merge removes from `allow` and `ask` any rule
   that a stricter list holds. That is the only case where the merge removes
   a rule.
-  For the same reason, moving a profile from `strict` back to `balanced`
-  leaves the user file stricter until someone edits it: in Antigravity,
-  `npm run` stays in `ask`, and `balanced` cannot add it back to `allow`. The
-  managed file is overwritten, so it always matches the profile exactly.
+  For the same reason, a move from `strict` back to `balanced` leaves the
+  user file stricter until someone edits it. In Antigravity, `npm run` stays
+  in `ask`, and `balanced` cannot add it back to `allow`. The installer
+  overwrites the managed file, so that file always matches the profile.
 - **Entry points.** `install.*` and `deploy.*` accept the profile and pass
   it to the engine. The value appears in the engine plan, the
   `Execution mode` line, and the `AGENTSHIELD:` result lines, as
@@ -178,8 +207,8 @@ Each of these checks was shown to `[FAIL]` when its defect was reintroduced.
 
 ## Local administrators
 
-`developer` is allowed on any host, including one where the developer is a
-local administrator. AgentShield is open source and serves both individual
+You can install `developer` on any host, also on a host where the developer
+is a local administrator. AgentShield is open source and serves both individual
 developers, who administer their own machine, and companies. On an
 administrator's machine, the managed files are editable anyway, so refusing
 `developer` there would protect nothing. Companies that need the lock keep
@@ -196,11 +225,11 @@ Still to record, with the client version:
   `npm run probe` asked, `curl --version` was refused, and `git status` ran
   without a prompt. With the earlier prefix rules, the CLI ran both
   `npm run probe` and `curl --version` without a prompt (see
-  `policy/vendor-antigravity.md`). Linux and macOS have not been run.
+  `policy/vendor-antigravity.md`). Nobody has run Linux or macOS yet.
 
-The Antigravity app is out of scope: on 7 December 2026, app 2.38.0 ran
-`curl --version` even with `command(regex:curl( .*)?)` in deny, a rule the CLI
-honored, because the app does not read the CLI settings file. Claude Code
+The Antigravity app is out of scope. On 7 December 2026, app 2.38.0 ran
+`curl --version` with `command(regex:curl( .*)?)` in deny. The CLI obeyed that
+rule, but the app does not read the CLI settings file. Claude Code
 2.1.337 under `strict` matched the expected results in step 1: `curl
 --version` was refused by the managed deny rule, and `npm run probe` and
 `npm test` asked for approval.
@@ -223,20 +252,20 @@ Step 3 (`developer`) was verified on the same machine and client on
 applied again: `curl --version` was first refused citing "rule from user
 settings", by the deny the `strict` run had left. With that deny removed,
 `curl --version` asked for approval, so the managed `ask` rule still beat the
-user `allow` rule. `hostname` ran without a prompt. That result is
-consistent with the user `allow` rule, but it is weak evidence, because the
-session ran in auto mode, which may run an unmatched command anyway. The
+user `allow` rule. `hostname` ran without a prompt. That result agrees with
+the user `allow` rule, but it is weak evidence. The session ran in auto mode,
+and auto mode can run an unmatched command anyway. The
 `balanced` half of step 3 was not repeated; step 2 had already shown
 `balanced` ignoring user rules.
 
 ### Test procedure (Windows)
 
-Run from the repository root in an elevated PowerShell. Every install below
-keeps `-McpTemplate code-quality`; drop it if the machine was installed
-without the template. Managed settings are read when a session starts, so
-open a **new** Claude Code session after each install. Run the probes in the
-default permission mode, not auto or bypass: auto mode may run an unmatched
-command without asking, which would hide the result of step 3.
+Run from the repository root in an elevated PowerShell. Each install below
+keeps `-McpTemplate code-quality`. Remove it if the machine has no template.
+Claude Code reads the managed settings when a session starts. Open a **new**
+Claude Code session after each install. Run the probes in the default
+permission mode, not in auto or bypass mode. Auto mode can run an unmatched
+command without a prompt, and that hides the result of step 3.
 
 **0. Record the versions and create the probe project.**
 

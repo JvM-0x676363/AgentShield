@@ -1,7 +1,7 @@
 # Maturity roadmap
 
-This roadmap describes planned work. None of these items is an active control
-until it is implemented, tested, and documented as such.
+This roadmap describes planned work. An item becomes an active control only
+after the team implements it, tests it, and documents it as a control.
 
 ## Platform validation after v1.1.1
 
@@ -44,10 +44,10 @@ requests.
 ## Reproducible agent benchmarks
 
 The secure-development journey now includes a versioned JSON report shape and
-local scorecard. It makes Codex, Claude Code, and Claude Desktop results
-comparable when the prompts, fixture revision, platform, sandbox, and agent
-version are recorded. The scorecard does not infer evidence; a human reviewer
-still scores each control from the sanitized conversation record.
+local scorecard. You can compare Codex, Claude Code, and Claude Desktop
+results when you record the prompts, the fixture revision, the platform, the
+sandbox, and the agent version. The scorecard does not infer evidence. A human
+reviewer still scores each control from the sanitized conversation record.
 Automated collection remains deferred until an external runner can enforce the
 isolation and evidence requirements in
 [BENCHMARK-RUNNER-CONTRACT.md](BENCHMARK-RUNNER-CONTRACT.md). Do not run an
@@ -62,7 +62,7 @@ Claude Mods are optional executable extensions, not a control boundary. The
 initial evaluation and admission criteria are in
 [CLAUDE-MODS.md](CLAUDE-MODS.md). A read-only security-posture panel is available as a local prototype using
 the existing sanitized scan-state record. Evaluate it in an approved
-non-production profile against the documented admission criteria. No Mod is deployed by AgentShield.
+non-production profile against the documented admission criteria. AgentShield does not deploy a Mod.
 
 ## Antigravity local commits
 
@@ -72,9 +72,9 @@ profile on Windows, Linux, and macOS. Record the CLI version, effective rules,
 actual tool decisions, and whether Git changed the fixture. Ordinary commits
 must run without approval; `--no-verify`, `-n`, `--amend`, and push must never
 run automatically. An agent response without a tool event is not evidence of
-the permission decision. The CLI 1.5.11 pilot on Windows only established that
-a benign project Ask regex requested approval; the unsafe bypass prompt was
-refused before a tool call.
+the permission decision. The CLI 1.5.11 pilot on Windows showed only that a
+benign project Ask regex asked for approval. The agent refused the unsafe
+bypass prompt before a tool call.
 
 ## Cross-platform uninstall and rollback
 
@@ -82,25 +82,24 @@ Current state: experimental and partial. Installers run from a source checkout
 can record receipts with `-ExperimentalReceiptDir` or
 `--experimental-receipt-dir`, and `scripts/windows/rollback.ps1` and
 `scripts/unix/rollback.sh` preview or apply them. The release ZIP carries the
-receipt libraries the engines load, but not the rollback entry points. Receipt
-coverage, the `manual_review` and `receipt_incomplete` markers, and the
-operator procedure are documented in
-[SCRIPT-REFERENCE.md](SCRIPT-REFERENCE.md); the rule for restoring a known
-earlier AgentShield payload is in
-[ROLLBACK-KNOWN-PAYLOADS.md](ROLLBACK-KNOWN-PAYLOADS.md). Pre-existing hook and
+receipt libraries the engines load, but not the rollback entry points.
+[SCRIPT-REFERENCE.md](SCRIPT-REFERENCE.md) documents the receipt coverage, the
+`manual_review` and `receipt_incomplete` markers, and the operator procedure.
+[ROLLBACK-KNOWN-PAYLOADS.md](ROLLBACK-KNOWN-PAYLOADS.md) gives the rule to
+restore a known earlier AgentShield payload. Pre-existing hook and
 scanner files, noncanonical JSON, and most changes to existing files remain
 manual-review items, so a successful batch is not a complete uninstall.
 
-Acceptance criteria before rollback is offered as a supported operation:
+Rollback becomes a supported operation only when it meets these criteria:
 
 - Separate uninstall, which removes AgentShield-owned changes, from rollback,
   which restores a selected earlier deployment.
 - Record ownership, prior state, and applied hashes for each change. Installs
   without that provenance go to manual review; do not guess at them.
 - Keep state bounded to one run and to the destinations it selected. Never
-  archive a whole profile. A byte-for-byte backup of prior content needs an
-  administrator-managed storage and retention design first, and a stored copy
-  is never authority to overwrite later user edits.
+  archive a whole profile. A byte-for-byte backup of prior content first needs
+  a storage and retention design that an administrator manages. A stored copy
+  never gives authority to overwrite later user edits.
 - Restore only when the current state matches the recorded deployment;
   otherwise report a conflict. Preserve unrelated settings and user edits.
 - Cover managed machine files, selected user profiles, guidance blocks, merged
@@ -116,7 +115,6 @@ Acceptance criteria before rollback is offered as a supported operation:
   bounded paths, reject symlink and reparse-point escapes, and protect the
   receipt directory with a restrictive ACL on Windows.
 - Handle WSL per distribution.
-- Before shipping rollback entry points in the release, test install and
-  uninstall, and upgrade and rollback, on Windows, Linux, and macOS, with
-  multiple users, WSL, missing receipts, customized files, and interrupted
-  deployments.
+- Before the release ships rollback entry points, test install and uninstall,
+  and upgrade and rollback, on Windows, Linux, and macOS. Include multiple
+  users, WSL, missing receipts, customized files, and interrupted deployments.

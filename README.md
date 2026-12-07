@@ -27,6 +27,21 @@ default.
 Supported endpoint platforms are Windows, Linux, macOS, and Windows with WSL.
 See [platform notes](docs/PLATFORMS.md) for the current validation status.
 
+```mermaid
+flowchart LR
+    pol["policy/<br/>intent and payloads"] --> tgt["targets/*.json<br/>what goes where"]
+    tgt --> eng["Two engines<br/>same bytes on disk"]
+    eng --> mach["Managed files<br/>administrator only"]
+    eng --> usr["User files<br/>Claude, Codex, Antigravity, VS Code"]
+    eng --> hook["Audit-only Git hook"]
+    mach --> agent["Coding agent"]
+    usr --> agent
+    hook --> ci["Remote CI/CD<br/>blocking gate"]
+```
+
+[ARCHITECTURE.md](docs/ARCHITECTURE.md) shows the install flow, the engine
+pipeline, and the paths that the installer writes.
+
 ## What it does
 
 - Distributes a concise secure-development baseline and vendor-specific rules

@@ -17,14 +17,14 @@ deny the common `--no-verify` and `-n` forms and ask before `--amend`.
 | Hook bypass and force push patterns | Denied | Direct bypass deny; commits remain in Ask | Forbidden |
 
 Command permissions inspect command text, not Git's parsed arguments. The
-Claude patterns cover common bypass flags before or after a commit message, but
-these rules are not a complete integrity boundary for every shell spelling.
-Antigravity can match regexes token by token when it parses a command. The
-pilot on CLI 1.5.11 did not establish that a rule would catch a bypass flag
-after the commit message: the agent refused the unsafe request before a tool
-call. AgentShield therefore keeps `git commit` in Ask and does not install the
-unverified regex rules. A future opt-in pilot is tracked in
-[the roadmap](roadmap.md). CI and pull request review remain necessary.
+Claude patterns cover common bypass flags before or after a commit message.
+But these rules are not a complete integrity boundary for every shell
+spelling. Antigravity can match regexes token by token when it parses a
+command. The pilot on CLI 1.5.11 did not show that a rule catches a bypass
+flag after the commit message, because the agent refused the unsafe request
+before a tool call. AgentShield therefore keeps `git commit` in Ask and does
+not install the unverified regex rules. [The roadmap](roadmap.md) tracks a
+future opt-in pilot. CI and pull request review stay necessary.
 
 Codex's managed `security_workspace` profile extends `:workspace`, which
 protects `.git` as read-only. Current Codex clients accept command rules only
@@ -51,8 +51,8 @@ write the developer's `~/.codex/config.toml` or force this setting fleet-wide.
 The remaining command gates deserve separate review:
 
 - `git push`, `git clone`, `git fetch` and remote changes can use the network.
-  They require Codex approval or Auto-review; a future explicit exception must
-  be reviewed independently because it can run outside the sandbox.
+  They require Codex approval or Auto-review. A future explicit exception
+  needs its own review, because it can run outside the sandbox.
 - `git reset --hard`, `git clean`, `git restore`, `git rebase`, branch/tag
   deletion and stash deletion can discard work or alter history. Keep review.
 - Python, Node, `npx`, package installation, container execution, cloud and

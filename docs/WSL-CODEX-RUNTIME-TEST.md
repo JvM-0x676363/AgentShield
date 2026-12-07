@@ -1,34 +1,49 @@
 # WSL and Codex runtime test runbook
 
 This runbook covers backlog items 1 and 2 in
-[decisions-and-pending-work.md](decisions-and-pending-work.md). Part A, in a
-disposable WSL2 distribution, gives the runtime evidence for the Codex empty
-MCP allowlist and refreshes the Unix install, deploy and detector evidence.
-Part B records the native Windows sandbox items that are still open.
+[decisions-and-pending-work.md](decisions-and-pending-work.md). Part A runs
+in a disposable WSL2 distribution. It gives the runtime evidence for the Codex
+empty MCP allowlist. It also refreshes the Unix install, deploy, and detector
+evidence. Part B records the native Windows sandbox items that are still open.
 
-None of the steps changes a platform status by itself. Keep the bounded
-evidence listed in each part, and update `PLATFORMS.md`,
-`WINDOWS-SANDBOX.md` or the backlog only after a reviewer accepts it.
+No step changes a platform status alone. Keep the bounded evidence of each
+part. Update `PLATFORMS.md`, `WINDOWS-SANDBOX.md`, or the backlog only after a
+reviewer accepts it.
+
+```mermaid
+flowchart LR
+    subgraph A["Part A: disposable WSL2 distribution"]
+        a1["Create the distribution"] --> a2["Clone the reviewed checkout"]
+        a2 --> a3["Validate the source"] --> a4["Deploy managed, install user"]
+        a4 --> a5["Rerun: all unchanged"] --> a6["Codex MCP allowlist probe"]
+        a6 --> a7["Delete the distribution"]
+    end
+    subgraph B["Part B: native Windows"]
+        b1["MXC fallback observation"]
+        b2["Codex Desktop new-thread check"]
+    end
+    A --> close["Close the run<br/>update the backlog"]
+    B --> close
+```
 
 ## Scope and safety boundary
 
-- Use a new WSL2 distribution created for this test. Do not clone or export
-  your everyday distribution: the copy would carry personal files, shell
-  history and credentials into the test.
+- Use a new WSL2 distribution for this test. Do not clone or export your
+  everyday distribution. The copy would bring personal files, shell history,
+  and credentials into the test.
 - Work from a source checkout at a known revision. Record the commit hash.
 - Do not paste configuration files, environment variables, command history,
-  scanner output, or user paths into a ticket or pull request. The evidence
-  requested below is limited to versions, exit codes, result fields, and
-  yes/no observations.
-- Do not weaken the Windows sandbox to `unelevated`, disable sandboxing, or
-  run Codex Desktop as administrator to get past a failure. Record the failure
-  instead.
+  scanner output, or user paths into a ticket or pull request. Record only
+  versions, exit codes, result fields, and yes/no observations.
+- Do not change the Windows sandbox to `unelevated` to get past a failure.
+  Do not disable the sandbox. Do not run Codex Desktop as administrator.
+  Record the failure instead.
 
 ## Part A: disposable WSL2 distribution
 
 ### 1. Create the distribution
 
-From Windows PowerShell, list what is installed and what can be installed:
+From Windows PowerShell, list the installed and the available distributions:
 
 ```powershell
 wsl --list --verbose
@@ -67,11 +82,11 @@ sudo npm install -g @openai/codex@<version>
 ```
 
 Clone the reviewed checkout from the Windows drive instead of the network, so
-the test runs exactly the revision you reviewed. A Windows checkout is owned by
-another user inside WSL, so Git refuses it as dubious ownership. Neither
+the test runs exactly the revision you reviewed. Inside WSL, another user owns
+a Windows checkout, so Git refuses it as dubious ownership. Neither
 `git -c safe.directory=...` nor the `GIT_CONFIG_*` variables reach the
 process that serves the clone, so trust the exact path in this distribution's
-global configuration. The distribution is deleted at the end, so this does
+global configuration. You delete the distribution at the end, so this does
 not touch your own Git configuration:
 
 ```bash
@@ -114,9 +129,9 @@ For each command, record only the final result's `status`, `exit_code`,
 `runner`, `scope`, `managed`, and `dry_run` fields.
 
 Run the user install a second time with `--output-mode Console` and count the
-per-destination results. With nothing to change, every owned file must report
-`unchanged (content identical)` and no `.bak` may be replaced. This checks the
-Unix engine against the rerun behavior that was fixed in #43.
+per-destination results. When nothing changes, each owned file must report
+`unchanged (content identical)`, and no `.bak` file may change. This checks the
+Unix engine against the rerun behavior that #43 fixed.
 
 ### 5. Confirm the active Codex policy and the detectors
 
@@ -153,14 +168,18 @@ Record:
 - the probe's status in the second listing.
 
 `codex mcp add` does not refuse the server: it writes it to the user
-configuration. The managed policy acts when the server is listed or
-started. With Codex 0.174.0, the second listing shows the probe as
+configuration. The managed policy acts when Codex lists or starts the
+server. With Codex 0.174.0, the second listing shows the probe as
 `disabled: requirements (/etc/codex/requirements.toml)`.
 
-A listing is not proof that the server never starts. Confirm that with a
-control that the distribution can afford: add a server that only creates a
-marker file, run one `codex exec` without credentials, and check the marker.
-Then repeat with the managed file moved aside, and restore it:
+A listing does not prove that the server never starts. Use a control test:
+
+1. Add a server that only creates a marker file.
+2. Run one `codex exec` without credentials.
+3. Check the marker.
+4. Repeat with the managed file moved aside. Then restore it.
+
+
 
 ```bash
 probe_home="$(mktemp -d)"
@@ -204,22 +223,25 @@ wsl --unregister agentshield-probe
 WSL2 is already recorded as validated in
 [WINDOWS-SANDBOX.md](WINDOWS-SANDBOX.md). The open items are on native Windows:
 
-1. **Automatic fallback after an MXC startup failure.** No safe way to force an
-   MXC failure is documented here, and this runbook does not invent one. If an
-   endpoint shows an MXC startup failure during normal use, record the Codex
-   CLI version, the Windows build, whether Codex fell back to `elevated`, and
-   the probe's launcher observation and exit code, using the pilot procedure
-   in `WINDOWS-SANDBOX.md`.
-2. **Codex Desktop new-thread failure.** On an affected endpoint, with the
-   managed policy applied and its hash matching the source, record the Codex
-   Desktop and CLI versions, the Windows build, and whether a new thread
-   starts. Send the sandbox log only through the private support channel
-   described in `WINDOWS-SANDBOX.md`.
+1. **Automatic fallback after an MXC startup failure.** There is no documented
+   safe way to cause an MXC failure, and this runbook does not invent one. If
+   an endpoint shows an MXC startup failure during normal use, use the pilot
+   procedure in `WINDOWS-SANDBOX.md` and record:
+   - the Codex CLI version and the Windows build;
+   - whether Codex fell back to `elevated`;
+   - the launcher observation and the exit code of the probe.
+2. **Codex Desktop new-thread failure.** Use an affected endpoint where the
+   managed policy is applied and its hash matches the source. Record:
+   - the Codex Desktop and CLI versions and the Windows build;
+   - whether a new thread starts.
+
+   Send the sandbox log only through the private support channel in
+   `WINDOWS-SANDBOX.md`.
 
 ## Close the run
 
 Keep the revision, WSL version, distribution release, Codex version, and the
 bounded results above. Then update backlog items 1 and 2 with the outcome and
-the date. If item 1 passes, item 5 (a Codex MCP template) is unblocked on the
-evidence side; it still needs a TOML merge strategy that leaves the
-developer's `config.toml` untouched.
+the date. If item 1 passes, the evidence no longer blocks item 5 (a Codex MCP
+template). Item 5 still needs a TOML merge strategy that does not touch the
+developer's `config.toml`.
