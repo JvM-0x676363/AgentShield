@@ -188,6 +188,16 @@ def ver_merge_permission_lists(spec, dst):
         missing = [r for r in expected if r not in present]
         chk(not missing, "  %s: %d rule(s) applied" % (bucket, len(expected)),
             ("missing %d: %s" % (len(missing), missing[:3])) if missing else "")
+    # stricter_list_wins: a rule in a milder list that a stricter list also
+    # holds would let the milder list win on clients that check it first.
+    stricter = set()
+    for bucket in spec.get("stricter_list_wins", []):
+        present = has.get(bucket, [])
+        present = present if isinstance(present, list) else []
+        shadowed = [r for r in present if isinstance(r, str) and r in stricter]
+        chk(not shadowed, "  %s: no rule also in a stricter list" % bucket,
+            ("%d duplicated: %s" % (len(shadowed), shadowed[:3])) if shadowed else "")
+        stricter.update(r for r in present if isinstance(r, str))
     for k, v in ours.items():
         if k in spec["lists"]:
             continue

@@ -567,6 +567,43 @@ function Merge-UniqueList {
     return ,$out
 }
 
+# Validated stricter_list_wins: list names, strictest first, or an empty array.
+function Get-StricterListOrder {
+    param($Spec)
+    if (-not ($Spec.PSObject.Properties.Name -contains "stricter_list_wins")) { return ,@() }
+    $order = $Spec.stricter_list_wins
+    $lists = @($Spec.lists)
+    $message = "stricter_list_wins must name at least two distinct entries of 'lists'"
+    if (-not ($order -is [System.Array]) -or $order.Count -lt 2) { throw $message }
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($name in $order) {
+        if (-not ($name -is [string]) -or $lists -cnotcontains $name -or -not $seen.Add($name)) { throw $message }
+    }
+    return ,@($order)
+}
+
+# Drop from each list the rules a stricter list holds; return how many.
+# Some clients let an allow rule win over an identical ask rule, so a rule
+# must sit only in the strictest list that names it.
+function Remove-StricterDuplicates {
+    param($Block, $Order)
+    $removed = 0
+    $stricter = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($name in $Order) {
+        if (-not $Block.Contains($name) -or $Block[$name] -isnot [Collections.IList]) { continue }
+        $current = @($Block[$name])
+        $kept = New-Object System.Collections.ArrayList
+        foreach ($rule in $current) {
+            if ($rule -is [string] -and $stricter.Contains($rule)) { continue }
+            [void]$kept.Add($rule)
+        }
+        $removed += ($current.Count - $kept.Count)
+        if ($kept.Count -ne $current.Count) { $Block[$name] = $kept }
+        foreach ($rule in $kept) { if ($rule -is [string]) { [void]$stricter.Add($rule) } }
+    }
+    return $removed
+}
+
 # --- strategies --------------------------------------------------------------
 
 function Invoke-Remove {
@@ -649,6 +686,7 @@ function Invoke-MergePermissionLists {
     $parent  = $Spec.list_parent
     $lists   = @($Spec.lists)
     $payload = ConvertTo-OrderedHashtable $Spec.payload.$parent
+    $order   = Get-StricterListOrder -Spec $Spec
 
     if (-not (Test-Path $Dst)) {
         $content = ConvertTo-JsonText (ConvertTo-OrderedHashtable $Spec.payload)
@@ -705,11 +743,14 @@ function Invoke-MergePermissionLists {
         if ($lists -notcontains $k) { $block[$k] = $payload[$k] }
     }
 
+    # Receipts only undo appends, so a merge that also removes is not reversible.
+    $removed = Remove-StricterDuplicates -Block $block -Order $order
+
     $content = ConvertTo-JsonText $data
     if ($content -ceq $priorCanonical) { return "unchanged (rules already present)" }
     $priorBytes = $null
     $priorCreationTicks = $priorWriteTicks = 0
-    if ($ReceiptDir -and -not $Dry -and $reversible -and $added -gt 0) {
+    if ($ReceiptDir -and -not $Dry -and $reversible -and $added -gt 0 -and $removed -eq 0) {
         $priorItem = Get-Item -LiteralPath $Dst -Force -ErrorAction Stop
         if (-not $priorItem.PSIsContainer -and
             ($priorItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and
@@ -737,6 +778,7 @@ function Invoke-MergePermissionLists {
         Assert-AgentShieldPrivateReceiptPath -LiteralPath $guard
         Remove-Item -LiteralPath $guard -Force
     }
+    if ($removed -gt 0) { return "merged (+$added rules, -$removed duplicates)" }
     return "merged (+$added rules)"
 }
 

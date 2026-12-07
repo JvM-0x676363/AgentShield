@@ -147,10 +147,17 @@ Each of these checks was shown to `[FAIL]` when its defect was reintroduced.
 - **User scope keeps rules it already has.** `merge-permission-lists` adds
   rules and never removes them. On an existing `~/.claude/settings.json`,
   `strict` therefore leaves `npm run` in `allow` while adding it to `ask`.
-  Evaluation order (deny, then ask, then allow) makes the stricter entry win.
+  In Claude Code, evaluation order (deny, then ask, then allow) makes the
+  stricter entry win. The Antigravity CLI does not: with the same rule text
+  in `ask` and `allow`, it runs the command without a prompt (see
+  `policy/vendor-antigravity.md`). Its permissions target declares
+  `stricter_list_wins`, so the merge removes from `allow` and `ask` any rule
+  that a stricter list holds. That is the only case where the merge removes
+  a rule.
   For the same reason, moving a profile from `strict` back to `balanced`
-  leaves the user file stricter until someone edits it. The managed file is
-  overwritten, so it always matches the profile exactly.
+  leaves the user file stricter until someone edits it: in Antigravity,
+  `npm run` stays in `ask`, and `balanced` cannot add it back to `allow`. The
+  managed file is overwritten, so it always matches the profile exactly.
 - **Entry points.** `install.*` and `deploy.*` accept the profile and pass
   it to the engine. The value appears in the engine plan, the
   `Execution mode` line, and the `AGENTSHIELD:` result lines, as
@@ -287,9 +294,10 @@ reinstall with `-PolicyProfile balanced`, confirm the detector reports
 
 The `strict` install in step 1 also adds `npm run` and `npm test` to the
 `ask` list of `~/.claude/settings.json` and of the Antigravity CLI settings. The
-user-scope merge never removes rules, so they stay there after step 4. That
-is the documented behavior (see "User scope keeps rules it already has"). Remove
-them by hand if you want the user files back to `balanced`.
+user-scope merge never removes them from `ask`, so they stay there after
+step 4. That is the documented behavior (see "User scope keeps rules it
+already has"). Remove them by hand if you want the user files back to
+`balanced`.
 
 Record for each step: the date, the client versions, the detector's
 `profile`, and the observed result next to the expected one. A result that

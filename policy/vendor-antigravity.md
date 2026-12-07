@@ -22,6 +22,18 @@ conflicts resolve in strict priority: **deny > ask > allow**. So a broad
 `command(*)` in `ask` beats a narrow `command(git)` in `allow` - order the
 buckets accordingly, or read-only git ends up prompting on every call.
 
+**Identical rule text breaks that order.** Observed with CLI 1.5.25 on
+Windows on 7 December 2026: with `command(regex:hostname( .*)?)` in `ask`
+alone, `hostname` asked; with the same text also in `allow`, it ran without a
+prompt. With `command(hostname)` in `allow` instead (a different text that
+matches the same line), it asked again. So a rule must never sit in two lists.
+The installer's merge only adds rules, so a `balanced` install left
+`npm run` in `allow`, and a later `strict` install put the same rule in `ask`,
+where it no longer asked. The permissions target now declares
+`stricter_list_wins`: after the merge, both engines drop from `ask` and
+`allow` every rule that a stricter list holds, including rules the developer
+added there. `verify-install.py` reports any rule left in two lists.
+
 Defaults worth knowing: the active project directory is auto-allowed for read
 and write; web/MCP/non-workspace operations ask. With this deployment's
 `toolPermission: proceed-in-sandbox`, a command that can stay in the terminal

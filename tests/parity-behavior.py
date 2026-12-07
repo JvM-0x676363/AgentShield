@@ -483,6 +483,105 @@ def cenario_command_regex():
                 "rc=%d" % rc)
             shutil.rmtree(tmp, ignore_errors=True)
 
+
+DEDUP_PAYLOAD = {"permissions": {
+    "deny": ["command(curl)"],
+    "ask": ["command(npm run)", "command(git push)"],
+    "allow": ["command(git status)"]}}
+# A previous install left npm run in allow; the user also allowed curl and
+# git push themself, and keeps a rule of their own plus a non-string entry.
+DEDUP_SEED = {"permissions": {
+    "allow": ["command(npm run)", "command(mine)", "command(curl)", 7, "command(git push)"],
+    "deny": [],
+    "ask": ["command(curl)"]},
+    "other": True}
+DEDUP_ESPERADO = {
+    "allow": ["command(mine)", 7, "command(git status)"],
+    "deny": ["command(curl)"],
+    "ask": ["command(npm run)", "command(git push)"]}
+
+
+def _monta_dedup(raiz, ordem):
+    monta_raiz(raiz, False)
+    alvo_json = os.path.join(raiz, "targets", "teste.json")
+    d = json.loads(io.open(alvo_json, encoding="utf-8").read())
+    spec = {"dest": {k: "${HOME}/rules.json" for k in ("windows", "linux", "darwin")},
+            "format": "json", "strategy": "merge-permission-lists",
+            "list_parent": "permissions", "lists": ["deny", "ask", "allow"],
+            "payload": DEDUP_PAYLOAD}
+    if ordem is not None:
+        spec["stricter_list_wins"] = ordem
+    d["files"] = [spec]
+    io.open(alvo_json, "w", encoding="utf-8", newline="\n").write(
+        json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+
+
+def _semeia_dedup(home):
+    io.open(os.path.join(home, "rules.json"), "w", encoding="utf-8", newline="\n").write(
+        json.dumps(DEDUP_SEED, indent=2) + "\n")
+
+
+def cenario_stricter_list_wins():
+    """stricter_list_wins: a rule stays only in the strictest list that names it."""
+    bytes_por_motor = {}
+    for motor in ("py", "ps"):
+        tmp = tempfile.mkdtemp(dir=TMPDIR)
+        raiz = os.path.join(tmp, "raiz")
+        home = os.path.join(tmp, "home")
+        os.makedirs(raiz)
+        os.makedirs(home)
+        _monta_dedup(raiz, ["deny", "ask", "allow"])
+        _semeia_dedup(home)
+        _, rc, saida = roda(motor, raiz, home)
+        escrito = _le_bytes(os.path.join(home, "rules.json"))
+        dados = json.loads(escrito.decode("utf-8")) if escrito else {}
+        chk(rc == 0 and dados.get("permissions") == DEDUP_ESPERADO and dados.get("other") is True,
+            "stricter_list_wins [%s]: duplicates leave the milder list" % motor,
+            "rc=%d got=%r" % (rc, dados.get("permissions")))
+        chk("-4 duplicates" in saida,
+            "stricter_list_wins [%s]: reports the removed count" % motor)
+        _, rc2, saida2 = roda(motor, raiz, home)
+        chk(rc2 == 0 and "unchanged" in saida2,
+            "stricter_list_wins [%s]: rerun is unchanged" % motor)
+        bytes_por_motor[motor] = escrito
+        shutil.rmtree(tmp, ignore_errors=True)
+
+        # Without the field the merge keeps every existing rule, as before.
+        tmp = tempfile.mkdtemp(dir=TMPDIR)
+        raiz = os.path.join(tmp, "raiz")
+        home = os.path.join(tmp, "home")
+        os.makedirs(raiz)
+        os.makedirs(home)
+        _monta_dedup(raiz, None)
+        _semeia_dedup(home)
+        _, rc, _ = roda(motor, raiz, home)
+        escrito = _le_bytes(os.path.join(home, "rules.json"))
+        perm = json.loads(escrito.decode("utf-8")).get("permissions", {}) if escrito else {}
+        chk(rc == 0 and "command(npm run)" in perm.get("allow", []),
+            "stricter_list_wins [%s]: absent field removes nothing" % motor)
+        shutil.rmtree(tmp, ignore_errors=True)
+    chk(bytes_por_motor["py"] == bytes_por_motor["ps"],
+        "stricter_list_wins: both engines write the SAME bytes")
+
+    casos = [(["deny"], "a single list"), (["deny", "gone"], "an unknown list"),
+             (["ask", "ask"], "a repeated list"), ("deny", "a non-list value")]
+    for motor in ("py", "ps"):
+        for ordem, rotulo in casos:
+            tmp = tempfile.mkdtemp(dir=TMPDIR)
+            raiz = os.path.join(tmp, "raiz")
+            home = os.path.join(tmp, "home")
+            os.makedirs(raiz)
+            os.makedirs(home)
+            _monta_dedup(raiz, ordem)
+            _semeia_dedup(home)
+            antes = _le_bytes(os.path.join(home, "rules.json"))
+            _, rc, saida = roda(motor, raiz, home)
+            chk(rc == 1 and "stricter_list_wins must name" in saida and
+                _le_bytes(os.path.join(home, "rules.json")) == antes,
+                "stricter_list_wins [%s]: %s fails closed and writes nothing" % (motor, rotulo),
+                "rc=%d" % rc)
+            shutil.rmtree(tmp, ignore_errors=True)
+
 ARGS = None
 
 
@@ -541,6 +640,13 @@ def main():
 
     cenario_perfil()
     cenario_command_regex()
+
+    print("")
+    print("=" * 78)
+    print("Behavioral parity: stricter_list_wins")
+    print("=" * 78)
+
+    cenario_stricter_list_wins()
 
     print("")
     print("RESULT: %d OK, %d FAIL" % (_ok, _fail))

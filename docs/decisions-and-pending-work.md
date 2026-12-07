@@ -167,8 +167,7 @@ can override a specific permission.
    that `strict` and `balanced` rely on works from v1.3.1. Runtime evidence
    on Windows: all four steps of the procedure pass in Claude Code 2.1.337,
    and `strict` passes in the Antigravity CLI 1.5.25. Still open: Linux and
-   macOS runs, and the Antigravity finding that a rule in both `ask` and
-   `allow` runs without a prompt.
+   macOS runs.
 4. **Plugin templates:** keep plugins disabled by default. Create
    `PluginTemplate` only for an integration that meets every point below:
    - **Source:** the vendor's official distribution or source reviewed in
@@ -226,6 +225,14 @@ Closed backlog items, kept for their decisions:
   warning; the documented key is top-level. The detector, status line,
   profile patch, and validator all read the same wrong path, so every check
   passed. Validator checks now fail on a nested copy.
+- **Antigravity: an identical rule in ask and allow does not ask.** A
+  controlled test with `hostname` on CLI 1.5.25 (Windows): ask alone asked,
+  the same text in allow too ran without a prompt, and a different allow text
+  matching the same line asked. The merge only adds rules, so `strict` after
+  `balanced` left `npm run` in both lists. The manifest field
+  `stricter_list_wins` makes both engines drop a rule from any list milder
+  than one that holds it; validator section 7b3 guards it. Not yet run on
+  Linux or macOS.
 - **Antigravity CLI on Windows needs full-line rules (fixed in v1.3.0).** CLI
   1.5.25 ran `curl --version` despite `command(curl)` in deny, because Windows
   shells match the whole line. The manifest field `command_regex_by_os` makes
