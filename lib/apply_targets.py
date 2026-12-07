@@ -31,6 +31,7 @@ import time
 from rollback_receipt import ensure_private_directory, record_appended_block, record_created_file, record_json_added_keys, record_json_list_append, record_json_mcp_added_servers, record_manual_review
 
 RECEIPT_DIR = None
+SELECTED = set()  # --only selectors, read by append_if_selected
 
 # --- output ------------------------------------------------------------------
 # No color when stdout is not a TTY (remote runners like RTR/SCCM capture stdout).
@@ -250,6 +251,7 @@ def strat_overwrite(spec, dst, root, dry_run):
                 raise TargetError(f"payload_file {spec['payload_file']} is not valid JSON: {e}")
     else:
         content = dump_json(spec["payload"])
+    content = append_selected_fragments(spec, root, content)
 
     if same_content(dst, content):
         return "unchanged (content identical)"
@@ -257,6 +259,27 @@ def strat_overwrite(spec, dst, root, dry_run):
         backup(dst, dry_run)
     write_text(dst, content, dry_run)
     return "written (overwrite)"
+
+
+def append_selected_fragments(spec, root, content):
+    """Appends each append_if_selected fragment whose selectors --only names.
+
+    Lets an optional template extend a file another target owns outright,
+    so one target still writes the whole file and a rerun stays idempotent.
+    Dropping the selector drops the fragment on the next run. Each fragment
+    is appended at most once, however many of its selectors are named.
+    """
+    for entry in spec.get("append_if_selected") or []:
+        if not SELECTED.intersection(entry["selectors"]):
+            continue
+        rel = entry["fragment"]
+        src = os.path.join(root, rel)
+        if not os.path.isfile(src):
+            raise TargetError(f"append_if_selected fragment not found: {rel}")
+        if not content.endswith("\n"):
+            content += "\n"
+        content += "\n" + read_text(src)
+    return content
 
 
 def _union(existing, new):
@@ -778,6 +801,7 @@ def main():
         return 0
 
     only = {x.strip() for x in args.only.split(",") if x.strip()}
+    SELECTED.update(only)
     targets = filter_by_selector(all_targets, only)
 
     scopes = ["user", "machine"] if args.scope == "all" else [args.scope]

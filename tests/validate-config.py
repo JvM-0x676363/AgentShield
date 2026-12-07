@@ -213,6 +213,27 @@ for mid, m in sorted(manifests.items()):
                   "%s: payload_file_by_os covers destination OSes exactly" % tag,
                   "missing=%s extra=%s" % (missing, extra))
 
+        # append_if_selected extends an owned file only when an optional
+        # template's selector is named. A selector that 'all' could reach would
+        # ship the fragment by default.
+        if "append_if_selected" in spec:
+            _opt_sels = {s for _m in manifests.values() if _m.get("optional_template")
+                         for s in _m.get("selectors", [])}
+            _entries = spec["append_if_selected"]
+            check(spec.get("strategy") == "overwrite",
+                  "%s: append_if_selected only on overwrite" % tag)
+            check(isinstance(_entries, list) and len(_entries) > 0,
+                  "%s: append_if_selected is a non-empty list" % tag)
+            for _e in _entries if isinstance(_entries, list) else []:
+                _sels = _e.get("selectors") if isinstance(_e, dict) else None
+                _frag = _e.get("fragment") if isinstance(_e, dict) else None
+                check(isinstance(_sels, list) and len(_sels) > 0
+                      and set(_sels) <= _opt_sels and "all" not in _sels,
+                      "%s: fragment selectors belong to optional templates" % tag, _sels)
+                check(isinstance(_frag, str) and _frag.startswith("policy/")
+                      and os.path.isfile(os.path.join(ROOT, _frag or "")),
+                      "%s: fragment exists under policy/" % tag, _frag)
+
         if spec.get("strategy") == "md-block":
             check("marker" in spec, "%s: md-block declares marker" % tag)
         if spec.get("strategy") == "merge-permission-lists":
@@ -333,6 +354,19 @@ for mid, m in sorted(manifests.items()):
                             check(True, "    valid TOML: %s" % pf)
                         except Exception as exc:
                             check(False, "    valid TOML: %s" % pf, str(exc))
+                    # The engine appends a selected fragment to this payload; the
+                    # combination must still parse, or the template breaks Codex.
+                    for _e in spec.get("append_if_selected") or []:
+                        _fp = os.path.join(ROOT, _e.get("fragment", ""))
+                        if tomllib is None or not os.path.isfile(_fp):
+                            continue
+                        _txt = read(pf)
+                        _txt = _txt + ("" if _txt.endswith("\n") else "\n") + "\n" + read(_e["fragment"])
+                        try:
+                            tomllib.loads(_txt)
+                            check(True, "    valid TOML with fragment: %s + %s" % (pf, _e["fragment"]))
+                        except Exception as exc:
+                            check(False, "    valid TOML with fragment: %s + %s" % (pf, _e["fragment"]), str(exc))
         for rel in spec.get("compose", []):
             check(os.path.isfile(os.path.join(ROOT, rel)),
                   "  %s -> compose %s exists" % (mid, rel))
@@ -1711,6 +1745,8 @@ for _id, _t in sorted(manifests.items()):
         _referenciados.update((_f.get("payload_file_by_os") or {}).values())
         for _c in _f.get("compose", []):
             _referenciados.add(_c)
+        for _e in _f.get("append_if_selected") or []:
+            _referenciados.add(_e.get("fragment", ""))
 
 for _rel in sorted(_referenciados):
     check(os.path.isfile(os.path.join(ROOT, _rel)),
@@ -2544,6 +2580,31 @@ for _rel in ("policy/codex-requirements.toml", "policy/codex-requirements-unix.t
     _requirements = read(_rel)
     check("[mcp_servers]" in _requirements and "[mcp_servers." not in _requirements,
           "  %s keeps an explicit empty MCP allowlist" % _rel)
+
+# Codex takes part in code-quality only through fragments on codex-managed.
+# Codex enables a server only when the allowlist identity matches both its
+# name and its command (verified in WSL with Codex 0.174.0), so the
+# requirements fragment and the Unix defaults fragment must name the same
+# server with the same command, and nothing else.
+_codex_frags = {}
+for _f in manifests.get("codex-managed", {}).get("files", []):
+    for _e in _f.get("append_if_selected") or []:
+        _codex_frags[_e.get("fragment")] = _e.get("selectors")
+_req_frag = "policy/codex-template-code-quality-requirements.toml"
+_def_frag = "policy/codex-template-code-quality-defaults.toml"
+check(set(_codex_frags) == {_req_frag, _def_frag},
+      "  codex-managed declares exactly the two code-quality fragments", sorted(_codex_frags))
+for _rel in (_req_frag, _def_frag):
+    check(set(_codex_frags.get(_rel) or []) == {"template-code-quality", "mcp-semgrep"},
+          "  %s is selected only by the code-quality template" % _rel, _codex_frags.get(_rel))
+if tomllib and all(os.path.isfile(os.path.join(ROOT, r)) for r in (_req_frag, _def_frag)):
+    _rq = tomllib.loads(read(_req_frag))
+    _df = tomllib.loads(read(_def_frag))
+    check(_rq == {"mcp_servers": {"semgrep": {"identity": {"command": "semgrep"}}}},
+          "  Codex allowlist fragment allows only semgrep by command identity", _rq)
+    check(set(_df) == {"mcp_servers"} and set(_df["mcp_servers"]) == {"semgrep"}
+          and _df["mcp_servers"]["semgrep"].get("command") == "semgrep",
+          "  Codex Unix defaults fragment defines only the allowlisted server", _df)
 
 # =============================================================================
 section("12a. MCP template selection")

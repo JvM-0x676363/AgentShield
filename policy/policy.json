@@ -133,7 +133,7 @@
         "azion",
         "terraform"
       ],
-      "$comment": "POSTURA ATUAL: Current posture: permissive by decision, not omission, except Codex where requirements.toml restricts MCP to an empty allowlist. No managed-mcp.json is distributed; the package removes any existing copy because its presence gives administrators exclusive MCP control. Trivy remains a CLI until its MCP plugin has verified version and provenance. Use deniedMcpServers to block a specific server without closing the entire surface. allowedMcpServers was tested and the Claude Code CLI rejected it with 'Invalid entry was ignored: failed validation'. Rever quando / Review this posture when a politica publicada (published policy) exists."
+      "$comment": "POSTURA ATUAL: Current posture: permissive by decision, not omission, except Codex where requirements.toml restricts MCP to an allowlist that is empty unless the optional code-quality template appends its server. No managed-mcp.json is distributed; the package removes any existing copy because its presence gives administrators exclusive MCP control. Trivy remains a CLI until its MCP plugin has verified version and provenance. Use deniedMcpServers to block a specific server without closing the entire surface. allowedMcpServers was tested and the Claude Code CLI rejected it with 'Invalid entry was ignored: failed validation'. Rever quando / Review this posture when a politica publicada (published policy) exists."
     },
     "no_prompt_telemetry": {
       "rationale": "Developer prompts carry proprietary code snippets and occasionally secrets.",

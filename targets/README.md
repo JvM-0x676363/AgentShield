@@ -45,6 +45,7 @@ deployment risk.
 | `payload_file` | Literal content from a file in `policy/`. |
 | `payload_file_by_os` | OS-specific payload file map. |
 | `compose` | `policy/` paths concatenated for Markdown. |
+| `append_if_selected` | `overwrite` only. List of `{"selectors": [...], "fragment": "policy/..."}`. Each fragment whose selectors `--only` names is appended once, after a blank line. Selectors must belong to optional templates, so `all` never adds a fragment. |
 | `backup` | Creates `.bak` before modification when applicable. A rerun that would write identical bytes changes nothing, so the backup of a user edit survives. |
 
 ## Strategies
@@ -94,6 +95,9 @@ and is read only for reviews; it must not be composed into every prompt.
 ## Optional code-quality targets
 
 The `template-code-quality` selector (alias `mcp-semgrep`) enables claude-code-quality,
-claude-desktop-code-quality and antigravity-code-quality. The default all
-selection skips optional targets. To verify a deployment that opted in, use
+claude-desktop-code-quality and antigravity-code-quality. It also appends the
+Codex fragments declared by `codex-managed` through `append_if_selected`: the
+`semgrep` allowlist entry in `requirements.toml`, and on Unix the server
+definition in `managed_config.toml`. The default all selection skips optional
+targets and fragments. To verify a deployment that opted in, use
 `verify-install.py --only all,template-code-quality`.

@@ -1,0 +1,6 @@
+# Optional code-quality template (selector: template-code-quality, alias
+# mcp-semgrep). Appended to requirements.toml only when the template is
+# selected. Codex matches both the server name and its command, so this allows
+# only a server named "semgrep" that runs the "semgrep" binary from PATH.
+[mcp_servers.semgrep.identity]
+command = "semgrep"

@@ -103,6 +103,9 @@ if (Test-Path $targetsDir) {
                     $manifestFiles += $payloadByOs.Value
                 }
             }
+            if ($arq.PSObject.Properties.Name -contains "append_if_selected") {
+                foreach ($entry in @($arq.append_if_selected)) { $manifestFiles += $entry.fragment }
+            }
         }
         foreach ($comp in $doManifesto.files) {
             if ($comp.PSObject.Properties.Name -contains "compose") {
