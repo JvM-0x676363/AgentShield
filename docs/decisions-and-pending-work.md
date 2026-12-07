@@ -145,9 +145,33 @@ can override a specific permission.
 
 3. **Deployment profiles:** implement `strict`, `balanced`, and `developer`
    only after their privilege differences are defined, tested, and documented.
-4. **Plugin templates:** keep plugins disabled by default; create
-   `PluginTemplate` only when an integration's provenance, version, and
-   permissions have been reviewed.
+4. **Plugin templates:** keep plugins disabled by default. Create
+   `PluginTemplate` only for an integration that meets every point below:
+   - **Source:** the vendor's official distribution or source reviewed in
+     this repository. Deployment never installs from a third-party
+     marketplace or through a remote installer.
+   - **Version:** a pinned version or content digest, plus the tested client
+     version range. Any update is a new review.
+   - **Capability inventory:** every command, hook, MCP server, network
+     destination, file path, and child process the plugin adds.
+   - **Minimum permissions:** no access to credentials, production, or
+     unrestricted network. Cloud, Kubernetes, database, publishing, remote
+     Git, and messaging actions start in `ask`/`prompt`.
+   - **Baseline preservation:** tests show that the managed deny and ask
+     lists, hooks, and sandbox settings are unchanged with the template
+     applied, and `validate-config.py` fails if they are not.
+   - **Dry-run and rollback:** the change shows up in the installer's
+     dry-run, and removal is covered by a receipt or by a documented
+     manual-review step (see the rollback section of `docs/roadmap.md`).
+   - **Documented risk:** the manifest `$comment` states the risk level, what
+     the plugin executes, and its preconditions, as
+     `targets/claude-code-quality.json` does.
+   - **Explicit selection:** `optional_template: true` and a dedicated
+     `template-*` selector, never selected by `all`. An unknown template
+     value fails closed.
+
+   A Claude Mod must also meet the admission requirements in
+   `docs/CLAUDE-MODS.md`.
 5. **Per-vendor MCP templates:** the `code-quality` template is already opt-in
    for Claude and Antigravity. Add Codex only after the item 1 runtime
    evidence and a TOML merge strategy that does not touch the developer's
@@ -161,11 +185,11 @@ can override a specific permission.
    `python tests/validate-config.py`, `python tests/parity-behavior.py`, and
    `git diff --check`.
 
-### Drafted in an unmerged workspace, not yet on `main`
+### Drafted in an unmerged workspace, now resolved on `main`
 
 These were written in a local working tree that was never merged. A review on
-7 December 2026 confirmed that `main` does not contain them. Each needs its own
-pull request.
+7 December 2026 confirmed that `main` did not contain them. Each was then
+resolved in its own pull request, as recorded below.
 
 8. **Dependency-audit allowlist across vendors: decided, narrower than the
    draft.** The `allow_dependency_audits` intent in `policy/policy.json` allows
@@ -189,11 +213,8 @@ pull request.
     uninstall and rollback" section. It points to the receipt coverage in
     `docs/SCRIPT-REFERENCE.md` instead of repeating it, and keeps the draft's
     acceptance criteria.
-11. **Plugin template admission checklist.** Expand item 4 with the drafted
-    criteria: an official or reviewed source, a pinned version or digest, a
-    capability inventory, minimum permissions, a dry-run and rollback path,
-    baseline-preservation tests, documented risk, and an explicit selection
-    flag.
+11. **Plugin template admission checklist: done.** The criteria are now
+    part of item 4.
 
 ## Completed in this review
 
