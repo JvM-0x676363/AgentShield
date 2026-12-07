@@ -27,6 +27,11 @@ sandbox network access, and cached web search. Approve for me is an optional
 user choice that routes eligible approvals through automatic review without
 expanding the workspace sandbox.
 
+With the `code-quality` MCP template, the managed `requirements.toml` allowlists
+`semgrep`, but Windows Codex does not read the managed server definition. Register
+the server once with `codex mcp add semgrep -- semgrep mcp`. The allowlist compares
+the command as written, so register it as `semgrep`, not as an absolute path.
+
 For an endpoint that previously received the AgentShield Windows default file,
 inspect the first line of `~/.codex/managed_config.toml`. If it is the
 AgentShield `security-team-block` header, rename the ignored legacy file to a

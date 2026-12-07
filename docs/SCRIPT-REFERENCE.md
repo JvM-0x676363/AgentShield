@@ -45,6 +45,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\build-package.ps1 `
 | Preview | `-DryRun` | `--dry-run` | Evaluates the plan without modifying configuration or creating a transcript. |
 | Target selection | `-Only <selectors>` | `--only <selectors>` | Limits AI targets. Values can be comma-separated. `all` is the default. |
 | Managed layer | `-Only managed` | `--only managed` | Applies only machine-managed targets. |
+| MCP template | `-McpTemplate none\|code-quality` | `--mcp-template none\|code-quality` | `none` is the default. `code-quality` registers the local Semgrep MCP for Claude Code, Claude Desktop and Antigravity, and adds `semgrep` to the Codex managed allowlist. Requires the default `all` selection. |
 | Skip scanners | `-SkipTools` | `--skip-tools` | Defers gitleaks and Trivy installation. |
 | Skip VS Code | `-SkipVSCode` | `--skip-vscode` | Defers VS Code extension installation. |
 | Machine output | `-OutputMode Console|Json|Quiet` | `--output-mode Console|Json|Quiet` | `Console` is interactive; `Json` emits events; `Quiet` emits only the final JSON result. |
