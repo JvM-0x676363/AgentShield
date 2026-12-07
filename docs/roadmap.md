@@ -75,3 +75,48 @@ run automatically. An agent response without a tool event is not evidence of
 the permission decision. The CLI 1.5.11 pilot on Windows only established that
 a benign project Ask regex requested approval; the unsafe bypass prompt was
 refused before a tool call.
+
+## Cross-platform uninstall and rollback
+
+Current state: experimental and partial. Installers run from a source checkout
+can record receipts with `-ExperimentalReceiptDir` or
+`--experimental-receipt-dir`, and `scripts/windows/rollback.ps1` and
+`scripts/unix/rollback.sh` preview or apply them. The release ZIP carries the
+receipt libraries the engines load, but not the rollback entry points. Receipt
+coverage, the `manual_review` and `receipt_incomplete` markers, and the
+operator procedure are documented in
+[SCRIPT-REFERENCE.md](SCRIPT-REFERENCE.md); the rule for restoring a known
+earlier AgentShield payload is in
+[ROLLBACK-KNOWN-PAYLOADS.md](ROLLBACK-KNOWN-PAYLOADS.md). Pre-existing hook and
+scanner files, noncanonical JSON, and most changes to existing files remain
+manual-review items, so a successful batch is not a complete uninstall.
+
+Acceptance criteria before rollback is offered as a supported operation:
+
+- Separate uninstall, which removes AgentShield-owned changes, from rollback,
+  which restores a selected earlier deployment.
+- Record ownership, prior state, and applied hashes for each change. Installs
+  without that provenance go to manual review; do not guess at them.
+- Keep state bounded to one run and to the destinations it selected. Never
+  archive a whole profile. A byte-for-byte backup of prior content needs an
+  administrator-managed storage and retention design first, and a stored copy
+  is never authority to overwrite later user edits.
+- Restore only when the current state matches the recorded deployment;
+  otherwise report a conflict. Preserve unrelated settings and user edits.
+- Cover managed machine files, selected user profiles, guidance blocks, merged
+  settings, Git hooks and configuration, scanner payloads, and operator
+  integrations. Do not remove pre-existing tools, shared dependencies, or
+  extensions, and do not delete whole agent configuration directories. Sandbox
+  provisioning reversal is vendor-specific and tracked separately.
+- Removing managed controls requires an explicit administrator action and is
+  never an automatic workaround for a failing install.
+- Support target selection, dry-run, non-interactive runs, `Json` and `Quiet`
+  output, stable exit codes, and sanitized logs for MDM, Intune, and Falcon
+  RTR. Repeated runs must be safe and partial failures reported. Validate
+  bounded paths, reject symlink and reparse-point escapes, and protect the
+  receipt directory with a restrictive ACL on Windows.
+- Handle WSL per distribution.
+- Before shipping rollback entry points in the release, test install and
+  uninstall, and upgrade and rollback, on Windows, Linux, and macOS, with
+  multiple users, WSL, missing receipts, customized files, and interrupted
+  deployments.
