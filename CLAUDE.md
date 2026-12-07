@@ -7,15 +7,19 @@ MCP config, managed enforcement, an audit-only pre-commit scanner) to coding
 agents: Claude Code, Claude Desktop, Codex CLI, Antigravity, and VS Code, on
 Windows, Linux, macOS, and WSL.
 
-Other agent guidance that is already loaded, so it is not repeated here:
+Claude Code loads `.claude/rules/` automatically, so that guidance is not
+repeated here:
 - `.claude/rules/agent-shield-repo.md`: the maintenance rules for this repo
   (PowerShell 5.1 limits, `set -euo pipefail` idioms, byte parity between the
   engines, `superseded_by`, the `remove` strategy, and how to write validator
   checks so they don't produce false negatives).
 - `.claude/rules/agent-shield-runtime.md`: **generated** from `policy/`. Never
   edit it by hand.
-- `AGENTS.md`: contributor rules shared with Codex (use topic branches and
-  never push to `main`; `policy/` and `targets/` change together).
+
+Claude Code does not load `AGENTS.md` on its own. Its contributor rules,
+shared with Codex, are imported here:
+
+@AGENTS.md
 
 ## Commands
 
@@ -94,7 +98,8 @@ must still pass `parity-behavior.py` and `parity-json.ps1`.
   profiles, and ends with a stable `AGENTSHIELD:` result line.
 - `Test-AgentShieldManaged.*`: detection.
 - `agent-shield-scan.*` → `scripts/scan/agent_shield_scan.py`: the shared
-  scanner (Gitleaks, Semgrep with `rules/semgrep/`, Trivy). `hooks/pre-commit`
+  scanner (Gitleaks and Trivy; Semgrep is not part of the baseline and exists
+  only as the opt-in `code-quality` MCP template). `hooks/pre-commit`
   calls it.
 - `scripts/rollback/` and `lib/*receipt*`: rollback receipts. This is
   experimental and source-checkout only.
