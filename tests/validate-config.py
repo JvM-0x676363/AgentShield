@@ -549,8 +549,42 @@ check("TARGET_HOME" in _unix_install and "SUDO_USER" in _unix_install,
       "install.sh: preserves caller profile under sudo")
 check('--home "$TARGET_HOME"' in _unix_install and "git_config_file '$TARGET_HOME/.gitconfig'" in _unix_install,
       "install.sh: applies AI and Git config to target profile, not root")
-check('chown -R "$TARGET_USER" "$user_path"' in _unix_install,
-      "install.sh: restores ownership of files created under sudo to user")
+# Ownership return under sudo. The earlier check looked for the chown text,
+# which was present while its guard `[[ ... && ! $DRY_RUN ]]` never let the
+# block run: inside [[ ]] a bare `! $VAR` tests for an empty string. A fresh
+# WSL profile then got root-owned ~/.claude, ~/.gemini, ~/.config and
+# ~/.gitconfig, and Claude Code and the Antigravity CLI could not start. So
+# the checks below anchor to the guard itself and to the calls inside it.
+_own = re.search(r'\nif \[\[ \$EUID -eq 0 && "\$TARGET_USER" != "root" && "\$DRY_RUN" == false \]\]; then\n'
+                 r'(.*?)\nfi\n', _unix_install, re.S)
+_own_body = _own.group(1) if _own else ""
+check(bool(_own), "install.sh: ownership block runs on apply (string test of DRY_RUN)")
+check('return_profile_path "$TARGET_OWNER" "$TARGET_HOME" "$user_path"' in _own_body,
+      "install.sh: ownership block returns each profile path through the helper")
+_own_paths = ('"$TARGET_HOME/.claude"', '"$TARGET_HOME/.gemini"', '"$TARGET_HOME/.gitconfig"',
+              '"$TARGET_HOME/.config/Code/User"', '"$TARGET_HOME/.local/state/agentshield"')
+check(all(p in _own_body for p in _own_paths),
+      "install.sh: ownership block covers Claude, Antigravity, Git, VS Code and the log",
+      [p for p in _own_paths if p not in _own_body])
+_sec_tools = read("lib/security-tools.sh")
+_helper = re.search(r"\nreturn_profile_path\(\) \{\n(.*?)\n\}\n", _sec_tools, re.S)
+_helper_body = _helper.group(1) if _helper else ""
+check('while [[ "$parent" == "$home"/* && ! -L "$parent" ]]; do' in _helper_body
+      and '[[ -O "$parent" ]] && chown "$owner" "$parent"' in _helper_body,
+      "return_profile_path also returns root-owned parents inside the home")
+check('[[ -e "$path" && ! -L "$path" ]] || return 0' in _helper_body,
+      "return_profile_path skips a missing path and a symbolic link")
+_dep_own = re.search(r"emit_event phase ownership_repair\n(.*?)\n            fi\n", read("deploy.sh"), re.S)
+_dep_own_body = _dep_own.group(1) if _dep_own else ""
+check('return_profile_path "$_owner" "$home" "$_d"' in _dep_own_body
+      and '"$home/.config/Code/User"' in _dep_own_body,
+      "deploy.sh: ownership repair returns VS Code settings and their parents")
+# No shipped shell script may test a word variable as `! $VAR` inside [[ ]].
+for _sh in ("scripts/unix/install.sh", "scripts/unix/deploy.sh", "lib/security-tools.sh",
+            "scripts/unix/agent-shield-scan.sh", "scripts/unix/Test-AgentShieldManaged.sh"):
+    if os.path.isfile(os.path.join(ROOT, _sh)):
+        _bad = re.findall(r"\[\[[^\]\n]*?!\s*\$\{?\w+\}?\s*(?:&&|\|\||\]\])", read(_sh))
+        check(not _bad, "%s: no bare `! $VAR` inside [[ ]]" % _sh, _bad[:2])
 check('command -v bwrap' in _unix_install and 'bubblewrap' in _unix_install,
       "install.sh: verifies Bubblewrap prerequisite on Linux")
 _unix_prereqs = read("lib/security-tools.sh")

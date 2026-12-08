@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Fixed: `sudo bash install.sh` left the user's profile files owned by
+  root.** The ownership block was guarded by `[[ ... && ! $DRY_RUN ]]`; inside
+  `[[ ]]` that is a string test, so the block never ran. On a fresh Debian 13
+  WSL profile, `~/.claude`, `~/.gemini`, `~/.codex`, `~/.config`,
+  `~/.gitconfig`, and `~/.git-template` belonged to root, and Claude Code and
+  the Antigravity CLI could not save credentials or start. The block now runs
+  on apply, and the new `return_profile_path` helper also returns the parent
+  folders that the run created, such as `~/.config` and `~/.config/Code`.
+  `deploy.sh` now returns the VS Code settings folder and its parents too.
+  Upgrade note: on Linux and macOS hosts installed with `sudo bash
+  install.sh`, run the installer again to repair the ownership.
+- The Antigravity app reads `~/.gemini/GEMINI.md` and starts the servers in
+  `~/.gemini/config/mcp_config.json`; only the permission keys miss it.
+
 ## 1.3.2 - 2026-12-07
 
 Upgrade note: re-run the installer or deploy with this release on hosts with

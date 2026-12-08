@@ -575,14 +575,22 @@ else
 fi
 
 # Admin pass wrote files inside another user's profile. Return ownership,
-# including the directly modified .gitconfig above.
-if [[ $EUID -eq 0 && "$TARGET_USER" != "root" && ! $DRY_RUN ]]; then
+# including the directly modified .gitconfig above. DRY_RUN holds the word
+# true or false: compare it as a string, because inside [[ ]] a bare
+# `! $DRY_RUN` tests for an empty string and never let this block run.
+if [[ $EUID -eq 0 && "$TARGET_USER" != "root" && "$DRY_RUN" == false ]]; then
+    TARGET_OWNER="$TARGET_USER"
+    TARGET_GROUP="$(id -gn "$TARGET_USER" 2>/dev/null || true)"
+    [[ -n "$TARGET_GROUP" ]] && TARGET_OWNER="$TARGET_USER:$TARGET_GROUP"
     for user_path in "$TARGET_HOME/.claude" "$TARGET_HOME/.codex" \
                      "$TARGET_HOME/.gemini" "$GIT_HOOKS_DIR" "$GIT_TEMPLATE" \
-                     "$TARGET_HOME/.gitconfig" "$TARGET_HOME/.config/Code/User" \
+                     "$TARGET_HOME/.gitconfig" "$TARGET_HOME/.claude.json" \
+                     "$TARGET_HOME/.local/state/agentshield" \
+                     "$TARGET_HOME/.config/Code/User" \
                      "$TARGET_HOME/Library/Application Support/Code/User" \
-                     "$TARGET_HOME/snap/code/current/.config/Code/User"; do
-        [[ -e "$user_path" ]] && chown -R "$TARGET_USER" "$user_path"
+                     "$TARGET_HOME/snap/code/current/.config/Code/User" \
+                     "$TARGET_HOME/.var/app/com.visualstudio.code/config/Code/User"; do
+        return_profile_path "$TARGET_OWNER" "$TARGET_HOME" "$user_path"
     done
 fi
 
