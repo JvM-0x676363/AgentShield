@@ -4,6 +4,23 @@
 
 set -euo pipefail
 
+# Give a path that a root run wrote in a user profile back to that user.
+# The parents between the path and the home folder that are still owned by
+# root were created by this run (mkdir -p), for example ~/.config and
+# ~/.config/Code above Code/User; they go back too. A parent the user already
+# owned, the home folder itself, and symbolic links are left alone.
+# Usage: return_profile_path <user[:group]> <home> <path>
+return_profile_path() {
+    local owner="$1" home="${2%/}" path="$3" parent
+    [[ -e "$path" && ! -L "$path" ]] || return 0
+    chown -R "$owner" "$path"
+    parent="$(dirname "$path")"
+    while [[ "$parent" == "$home"/* && ! -L "$parent" ]]; do
+        [[ -O "$parent" ]] && chown "$owner" "$parent"
+        parent="$(dirname "$parent")"
+    done
+}
+
 ensure_codex_sandbox_prereqs_unix() {
     local os package_manager=""
     os="linux"

@@ -427,10 +427,19 @@ install_for_user() {
                 emit_event phase ownership_repair
                 # ~/.gemini remains on the list: Antigravity stores settings, MCP,
                 # and GEMINI.md there -- the directory tree belongs to it now.
-                for _d in "$home/.claude" "$home/.codex" "$home/.gemini"; do
-                    [[ -d "$_d" ]] && chown -R "$username" "$_d" 2>/dev/null || true
+                # VS Code settings sit under ~/.config, which a fresh profile may
+                # not have: return_profile_path also returns the parents this
+                # run created.
+                local _owner="$username" _group
+                _group="$(id -gn "$username" 2>/dev/null || true)"
+                [[ -n "$_group" ]] && _owner="$username:$_group"
+                for _d in "$home/.claude" "$home/.codex" "$home/.gemini" "$home/.claude.json" \
+                          "$home/.config/Code/User" \
+                          "$home/Library/Application Support/Code/User" \
+                          "$home/snap/code/current/.config/Code/User" \
+                          "$home/.var/app/com.visualstudio.code/config/Code/User"; do
+                    return_profile_path "$_owner" "$home" "$_d" 2>/dev/null || true
                 done
-                [[ -f "$home/.claude.json" ]] && chown "$username" "$home/.claude.json" 2>/dev/null || true
             fi
         else
             warn "    AI configuration failed for $username"
