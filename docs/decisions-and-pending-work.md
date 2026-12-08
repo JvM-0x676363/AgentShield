@@ -169,8 +169,9 @@ can override a specific permission.
    individual developers and companies. Released in v1.3.0; the rules lock
    that `strict` and `balanced` rely on works from v1.3.1. Runtime evidence
    on Windows: all four steps of the procedure pass in Claude Code 2.1.337,
-   and `strict` passes in the Antigravity CLI 1.5.25. Still open: Linux and
-   macOS runs.
+   and `strict` passes in the Antigravity CLI 1.5.25. Runtime evidence on
+   Linux: all three profiles pass on Debian 13 WSL2 with Claude Code 2.1.337
+   and the Antigravity CLI 1.5.26. Still open: macOS runs.
 4. **Plugin templates:** keep plugins disabled by default. Create
    `PluginTemplate` only for an integration that meets every point below:
    - **Source:** the vendor's official distribution or source reviewed in
@@ -236,8 +237,9 @@ Closed backlog items, kept for their decisions:
   `stricter_list_wins` makes both engines drop a rule from any list milder
   than one that holds it; validator section 7b3 guards it. Verified on
   Windows: reinstalling `strict` removed the 4 leftover duplicates, and
-  `npm run probe` asked again. Not yet run on
-  Linux or macOS.
+  `npm run probe` asked again. On Debian 13 WSL2 with CLI 1.5.26,
+  reinstalling `strict` removed 2 duplicates, the prefix rules for `npm run`
+  and `npm test`, and `npm run probe` asked. Not yet run on macOS.
 - **Antigravity CLI on Windows needs full-line rules (fixed in v1.3.0).** CLI
   1.5.25 ran `curl --version` despite `command(curl)` in deny, because Windows
   shells match the whole line. The manifest field `command_regex_by_os` makes
