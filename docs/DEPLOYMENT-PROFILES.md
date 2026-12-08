@@ -225,7 +225,8 @@ Still to record, with the client version:
   `npm run probe` asked, `curl --version` was refused, and `git status` ran
   without a prompt. With the earlier prefix rules, the CLI ran both
   `npm run probe` and `curl --version` without a prompt (see
-  `policy/vendor-antigravity.md`). Nobody has run Linux or macOS yet.
+  `policy/vendor-antigravity.md`). Verified on Linux on 8 December 2026
+  (see the Linux run below). Nobody has run macOS yet.
 
 The Antigravity app is out of scope. On 7 December 2026, app 2.38.0 ran
 `curl --version` with `command(regex:curl( .*)?)` in deny. The CLI obeyed that
@@ -257,6 +258,35 @@ the user `allow` rule, but it is weak evidence. The session ran in auto mode,
 and auto mode can run an unmatched command anyway. The
 `balanced` half of step 3 was not repeated; step 2 had already shown
 `balanced` ignoring user rules.
+
+### Linux run (Debian 13 on WSL2)
+
+On 8 December 2026, all three profiles passed on a disposable Debian 13
+WSL2 distribution, with Claude Code 2.1.337 and Antigravity CLI 1.5.26. The
+installer ran as `sudo bash scripts/unix/install.sh --policy-profile <name>
+--skip-tools --skip-vscode`, and each probe ran in a new session in the
+default permission mode.
+
+| Profile | Client | `curl --version` | `npm run probe` | Other |
+|---|---|---|---|---|
+| `balanced` | Claude Code | asked | ran | `/status`: "Managed settings only" |
+| `balanced` | Antigravity CLI | refused | ran | |
+| `strict` | Claude Code | refused by the managed deny | asked | |
+| `strict` | Antigravity CLI | refused | asked | merge reported `-2 duplicates` |
+| `developer` | Claude Code | asked, after the leftover user deny was removed | | `hostname` ran through the user allow |
+
+The first try of the `balanced` run found a defect: `sudo bash install.sh`
+left `~/.claude`, `~/.gemini`, `~/.config`, `~/.gitconfig`, and
+`~/.git-template` owned by root. Claude Code could not save its credentials,
+and the Antigravity CLI could not start. Fixed by #63 and #64; after the fix,
+no file in the profile was owned by root.
+
+On Linux the Antigravity rules stay prefix rules. Under `strict`, the merge
+removed the `npm run` and `npm test` rules from `allow` (`-2 duplicates`),
+and `npm run probe` asked. Under `developer`, `curl --version` was first
+refused citing "rule from user settings", by the deny that the `strict` run
+had left, as on Windows. With that deny removed, the managed `ask` rule beat
+the user `allow` rule.
 
 ### Test procedure (Windows)
 

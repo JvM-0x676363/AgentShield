@@ -19,6 +19,9 @@ All notable changes to this project are documented here.
   leaves a root-owned `lib/__pycache__` beside the package or in the
   developer's clone. Remove an existing one with `sudo rm -rf
   lib/__pycache__`.
+- Documentation: runtime evidence for the deployment profiles on Linux. On
+  Debian 13 WSL2, `strict`, `balanced`, and `developer` give the expected
+  results with Claude Code 2.1.337 and the Antigravity CLI 1.5.26.
 - The Antigravity app reads `~/.gemini/GEMINI.md` and starts the servers in
   `~/.gemini/config/mcp_config.json`; only the permission keys miss it.
 
