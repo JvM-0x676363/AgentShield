@@ -2,6 +2,8 @@
 # Verifies machine-managed AgentShield controls on Linux and macOS.
 
 set -euo pipefail
+# A run as root must not leave a root-owned __pycache__ beside the package.
+export PYTHONDONTWRITEBYTECODE=1
 
 SCRIPT_LOCATION="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ -d "$SCRIPT_LOCATION/policy" && -d "$SCRIPT_LOCATION/targets" ]]; then
