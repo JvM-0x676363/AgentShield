@@ -15,6 +15,10 @@ All notable changes to this project are documented here.
   `deploy.sh` now returns the VS Code settings folder and its parents too.
   Upgrade note: on Linux and macOS hosts installed with `sudo bash
   install.sh`, run the installer again to repair the ownership.
+- The Unix scripts set `PYTHONDONTWRITEBYTECODE=1`. A run as root no longer
+  leaves a root-owned `lib/__pycache__` beside the package or in the
+  developer's clone. Remove an existing one with `sudo rm -rf
+  lib/__pycache__`.
 - The Antigravity app reads `~/.gemini/GEMINI.md` and starts the servers in
   `~/.gemini/config/mcp_config.json`; only the permission keys miss it.
 

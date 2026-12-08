@@ -585,6 +585,14 @@ for _sh in ("scripts/unix/install.sh", "scripts/unix/deploy.sh", "lib/security-t
     if os.path.isfile(os.path.join(ROOT, _sh)):
         _bad = re.findall(r"\[\[[^\]\n]*?!\s*\$\{?\w+\}?\s*(?:&&|\|\||\]\])", read(_sh))
         check(not _bad, "%s: no bare `! $VAR` inside [[ ]]" % _sh, _bad[:2])
+# A root run once left a root-owned lib/__pycache__ in the user's clone. Every
+# Unix entry point that may run as root disables bytecode writes, right after
+# `set -euo pipefail`, so the export is in force before the first Python call.
+for _sh in ("scripts/unix/install.sh", "scripts/unix/deploy.sh", "scripts/unix/rollback.sh",
+            "scripts/unix/agent-shield-scan.sh", "scripts/unix/Test-AgentShieldManaged.sh"):
+    check(bool(re.search(r"^set -euo pipefail\n(?:#[^\n]*\n)*export PYTHONDONTWRITEBYTECODE=1$",
+                         read(_sh), re.M)),
+          "%s: exports PYTHONDONTWRITEBYTECODE=1 right after set -euo pipefail" % _sh)
 check('command -v bwrap' in _unix_install and 'bubblewrap' in _unix_install,
       "install.sh: verifies Bubblewrap prerequisite on Linux")
 _unix_prereqs = read("lib/security-tools.sh")
