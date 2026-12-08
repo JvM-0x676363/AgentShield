@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.3 - 2026-12-08
+
+Upgrade note: on Linux and macOS hosts installed with
+`sudo bash install.sh`, run the installer again with this release. It gives
+the profile files back to their user.
+
 - **Fixed: `sudo bash install.sh` left the user's profile files owned by
   root.** The ownership block was guarded by `[[ ... && ! $DRY_RUN ]]`; inside
   `[[ ]]` that is a string test, so the block never ran. On a fresh Debian 13
@@ -13,8 +19,6 @@ All notable changes to this project are documented here.
   on apply, and the new `return_profile_path` helper also returns the parent
   folders that the run created, such as `~/.config` and `~/.config/Code`.
   `deploy.sh` now returns the VS Code settings folder and its parents too.
-  Upgrade note: on Linux and macOS hosts installed with `sudo bash
-  install.sh`, run the installer again to repair the ownership.
 - The Unix scripts set `PYTHONDONTWRITEBYTECODE=1`. A run as root no longer
   leaves a root-owned `lib/__pycache__` beside the package or in the
   developer's clone. Remove an existing one with `sudo rm -rf
@@ -22,8 +26,9 @@ All notable changes to this project are documented here.
 - Documentation: runtime evidence for the deployment profiles on Linux. On
   Debian 13 WSL2, `strict`, `balanced`, and `developer` give the expected
   results with Claude Code 2.1.337 and the Antigravity CLI 1.5.26.
-- The Antigravity app reads `~/.gemini/GEMINI.md` and starts the servers in
-  `~/.gemini/config/mcp_config.json`; only the permission keys miss it.
+- Documentation: the Antigravity app reads `~/.gemini/GEMINI.md` and starts
+  the servers in `~/.gemini/config/mcp_config.json`; only the permission keys
+  miss it.
 
 ## 1.3.2 - 2026-12-07
 
