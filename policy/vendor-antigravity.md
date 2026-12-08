@@ -122,5 +122,20 @@ To apply the baseline in the app, set it by hand:
   command with its arguments.
 - Check the per-project overrides under Settings > Projects.
 
-Whether the app reads `~/.gemini/GEMINI.md` and `~/.gemini/config/mcp_config.json`
-has not been verified.
+The guidance and the MCP servers do reach the app. Observed on Windows on
+8 December 2026:
+
+- **`~/.gemini/GEMINI.md`:** a temporary instruction with a unique token,
+  added to that file, made the app reply with the token. So the shared
+  baseline that this package writes there applies in the app too.
+- **`~/.gemini/config/mcp_config.json`:** the running app started `semgrep`
+  and `trivy` as child processes of its language server. That file is the
+  only source that defines them: the app's own
+  `~/.gemini/antigravity-ide/mcp_config.json` was empty, and no workspace
+  `.agents/mcp_config.json` existed.
+
+| What this package writes | Antigravity CLI | Antigravity app |
+|---|---|---|
+| Permission rules, `toolPermission`, sandbox, workspace keys | Yes | No: set them by hand |
+| `~/.gemini/GEMINI.md` guidance | Yes | Yes |
+| `~/.gemini/config/mcp_config.json` servers | Yes | Yes |
