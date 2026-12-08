@@ -21,7 +21,7 @@ default.
 | Claude Code | Instructions, permissions, MCP | Managed settings |
 | Claude Desktop | MCP | Not available in product |
 | OpenAI Codex CLI | `AGENTS.md`; Windows defaults stay user-owned | `requirements.toml` |
-| Google Antigravity | CLI permissions and MCP; the app needs manual setup | Not available in product |
+| Google Antigravity | Guidance and MCP (CLI and app); permissions reach the CLI only, so the app needs manual setup | Not available in product |
 | VS Code | Security extensions | GPO baseline available |
 
 Supported endpoint platforms are Windows, Linux, macOS, and Windows with WSL.
