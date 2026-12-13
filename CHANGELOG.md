@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Documentation: the scanner benchmark passes on Windows 11 and Debian 13
+  WSL2. The installers skip a scanner already on `PATH` without a version
+  check, so the pin applies only to hosts without the scanner.
+
 ## 1.3.3 - 2026-12-08
 
 Upgrade note: on Linux and macOS hosts installed with

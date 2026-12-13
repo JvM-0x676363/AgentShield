@@ -8,7 +8,7 @@ after the team implements it, tests it, and documents it as a control.
 | Work item | Next evidence |
 |---|---|
 | macOS smoke test | Run the [macOS procedure](MACOS-SMOKE-TEST.md) on an approved Mac and record the OS, tool versions and check outcomes. |
-| Scanner coverage on Windows, Linux/WSL and macOS | Run the [scanner benchmark](../benchmarks/agent-security/README.md) on each platform. Record findings on the synthetic fixture and distinguish unavailable tools from successful scans. |
+| Scanner coverage on macOS | Run the [scanner benchmark](../benchmarks/agent-security/README.md) on a Mac. Record findings on the synthetic fixture and distinguish unavailable tools from successful scans. Windows and Linux/WSL passed on 13 December 2026 (see below). |
 | Windows Desktop thread startup | Verify whether a new thread starts on the previously affected endpoint. Track this separately from the [successful CLI MXC pilots](WINDOWS-SANDBOX.md). |
 | Automatic MXC fallback (deferred) | On an approved test VM, establish whether a failed MXC startup leads to a successful run under the permitted elevated legacy backend. The earlier run with MXC disabled exercised a different starting condition. |
 
@@ -37,9 +37,22 @@ by the Git hook.
 This repository validates the scanner wrapper and package; it does not run the
 local scanner baseline as a blocking gate. A separately managed remote pipeline
 must own any blocking decision, its rules, and its Trivy database lifecycle.
-Remaining work: validate the wrapper on Windows, Linux/WSL, and macOS; and
-evaluate an independently maintained source-code scanner through normal pull
-requests.
+Remaining work: validate the wrapper on macOS, and evaluate an independently
+maintained source-code scanner through normal pull requests.
+
+On 13 December 2026, the scanner benchmark passed on Windows 11 and on
+Debian 13 WSL2, with no network access during the scans:
+
+| Platform | Gitleaks | Trivy | Wrapper |
+|---|---|---|---|
+| Windows 11 | 8.30.1: 1 finding, `Secret: REDACTED`, rc=1 | 0.76.1: 1 HIGH in `main.tf:9`, rc=1 | `findings`, rc=1, Trivy `config=findings` |
+| Debian 13 WSL2 | 8.30.1: 1 finding, `Secret: REDACTED`, rc=1 | 0.74.0: 1 HIGH in `main.tf:9`, rc=1 | `findings`, rc=1, Trivy `config=findings` |
+
+On Debian, `install_security_tools_unix` downloaded the pinned versions and
+verified their SHA-256 before the run. The Windows host had Trivy 0.76.1
+from an earlier install, not the 0.74.0 pin. Both installers skip a scanner
+that is already on `PATH` and do not check its version, so the pin applies
+only to hosts without the scanner.
 
 ## Reproducible agent benchmarks
 
