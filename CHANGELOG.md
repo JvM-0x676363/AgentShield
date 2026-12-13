@@ -4,6 +4,27 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+Upgrade note: re-run the installer or deploy on Windows hosts with the
+Antigravity CLI. The new deny and ask rules are added next to the old ones,
+which stay harmless.
+
+- **Fixed: on Windows, a chained line passed the Antigravity deny and ask
+  rules.** The rules matched only a line that starts with the command, so
+  with CLI 1.5.30 `git status; curl --version` matched no rule and ran in
+  the sandbox without a prompt, and `git status; git commit ...` skipped the
+  approval. The terminal sandbox held: no network, no write outside the
+  workspace or to `.git`. The new manifest field `command_regex_any_position`
+  makes both engines write the `deny` and `ask` rules in a form that also
+  matches the command after `;`, `&`, `|`, `(` or `{`, and `curl.exe`.
+  `git commit` stays in `ask`: allowing it would need writes to `.git`, which
+  a chained line could then use. Verified with CLI 1.5.30: as one call,
+  `git status; curl --version` was refused and `git status; git commit ...`
+  asked; `curl.exe --version` was refused.
+- Documentation: the Antigravity CLI ignores `unsandboxed(*)` outside
+  Business and enterprise accounts and warns at every start. The rule stays,
+  because it denies commands outside the sandbox on those accounts; do not
+  follow the warning's advice to change it to `command(...)`.
+
 ## 1.3.4 - 2026-12-13
 
 Upgrade note: the `deploy` JSON result gains the field

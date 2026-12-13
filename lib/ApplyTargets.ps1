@@ -393,8 +393,11 @@ function Get-ProfilePatchedSpec {
 # Counterpart of command_line_regex in lib/apply_targets.py: command(x) becomes
 # command(regex:x( .*)?) with x escaped as a literal. Antigravity matches
 # command rules against the whole line in Windows shells.
+# With -AnyPosition (deny and ask lists), the rule also matches x after a
+# statement separator, a call operator, "(" or "{", and a single-word x also
+# matches with ".exe"; see ANY_POSITION_HEAD in lib/apply_targets.py.
 function Convert-CommandLineRegex {
-    param([string]$Rule)
+    param([string]$Rule, [switch]$AnyPosition)
     if (-not ($Rule.StartsWith("command(", [System.StringComparison]::Ordinal) -and $Rule.EndsWith(")", [System.StringComparison]::Ordinal))) { return $Rule }
     $inner = $Rule.Substring(8, $Rule.Length - 9)
     if ($inner -ceq "*" -or $inner.StartsWith("regex:", [System.StringComparison]::Ordinal)) { return $Rule }
@@ -404,7 +407,10 @@ function Convert-CommandLineRegex {
         if ($specials.IndexOf($c) -ge 0) { [void]$sb.Append('\') }
         [void]$sb.Append($c)
     }
-    return "command(regex:" + $sb.ToString() + "( .*)?)"
+    if (-not $AnyPosition) { return "command(regex:" + $sb.ToString() + "( .*)?)" }
+    $exe = '(\.exe)?'
+    if ($inner.Contains(" ")) { $exe = "" }
+    return "command(regex:" + '(.*[;&|({])?\s*' + $sb.ToString() + $exe + '([\s;&|)}].*)?' + ")"
 }
 
 # Counterpart of apply_command_regex_by_os: runs after the profile patch, on a
@@ -415,6 +421,16 @@ function Get-CommandRegexSpec {
     if (-not ($Spec.command_regex_by_os.PSObject.Properties.Name -contains $Os)) { return $Spec }
     $paths = @($Spec.command_regex_by_os.$Os)
     if ($paths.Count -eq 0) { return $Spec }
+    $anywhere = @()
+    if ($Spec.PSObject.Properties.Name -contains "command_regex_any_position") {
+        $raw = $Spec.command_regex_any_position
+        $message = "command_regex_any_position must list distinct paths of command_regex_by_os"
+        if (-not ($raw -is [System.Array])) { throw $message }
+        foreach ($p in $raw) {
+            if (-not ($p -is [string]) -or ($anywhere -ccontains $p) -or -not ($paths -ccontains $p)) { throw $message }
+            $anywhere += $p
+        }
+    }
     $copy = Copy-JsonValue $Spec
     if ($null -eq $copy.payload -or -not ($copy.payload -is [System.Management.Automation.PSCustomObject])) {
         throw "command_regex_by_os requires a 'payload' object"
@@ -426,7 +442,7 @@ function Get-CommandRegexSpec {
         $out = @()
         foreach ($item in $current) {
             $rule = $item
-            if ($item -is [string]) { $rule = Convert-CommandLineRegex -Rule $item }
+            if ($item -is [string]) { $rule = Convert-CommandLineRegex -Rule $item -AnyPosition:($anywhere -ccontains $dotted) }
             if ($out -ccontains $rule) { throw "command_regex_by_os: '$rule' repeated in '$dotted'" }
             $out += $rule
         }
