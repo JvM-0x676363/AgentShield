@@ -10,10 +10,12 @@ const PART_STATES = new Set(["clean", "findings", "environment_blocked"]);
 
 // Every text the panel shows comes from these tables. A value the scanner
 // writes is only a key into them; it is never copied to the screen.
+// The icons have no emoji form, so a terminal draws them in the text color.
+// Named colors: the theme's success color was unreadable on the grey pane.
 const BADGES = {
-  clean: { icon: "✔", label: "clean", color: "success" },
-  findings: { icon: "✖", label: "findings", color: "error" },
-  environment_blocked: { icon: "⚠", label: "blocked", color: "warning" },
+  clean: { icon: "✓", label: "clean", color: "green" },
+  findings: { icon: "✗", label: "findings", color: "red" },
+  environment_blocked: { icon: "!", label: "blocked", color: "yellow" },
   not_applicable: { icon: "–", label: "not applicable", color: "inactive" },
 };
 
@@ -216,17 +218,16 @@ export function register(on) {
         children: [
           Text({ bold: true, children: "AgentShield" }),
           Text({
-            backgroundColor: overall.color,
-            color: "inverseText",
+            color: overall.color,
             bold: true,
-            children: ` ${overall.icon} ${overall.label.toUpperCase()} `,
+            children: `${overall.icon} ${overall.label.toUpperCase()}`,
           }),
         ],
       }),
       Text({ dimColor: true, children: facts.join(" · ") }),
     ];
     if (panelState.isStale) {
-      children.push(Text({ color: "warning", children: "⚠ This scan is older than 7 days." }));
+      children.push(Text({ color: "yellow", bold: true, children: "! This scan is older than 7 days." }));
     }
     for (const name of SCANNER_NAMES) {
       children.push(renderScanner(Box, Text, name, panelState.scanners.get(name)));

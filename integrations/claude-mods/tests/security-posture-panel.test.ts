@@ -72,11 +72,11 @@ async function expectText(ui: any, text: string) {
 
 test("renders a clean record with its badge, age, scope and duration", async ($: any, on: any) => {
   const ui = await open($, on, JSON.stringify(record()));
-  await expectText(ui, " ✔ CLEAN ");
+  await expectText(ui, "✓ CLEAN");
   await expectText(ui, "Last scan 2026-12-13 12:00 UTC · 3 h ago · staged files · 1.2 s");
-  await expectText(ui, "✔ gitleaks: clean");
-  await expectText(ui, "✔ trivy: clean");
-  await expectText(ui, "  ✔ config: clean");
+  await expectText(ui, "✓ gitleaks: clean");
+  await expectText(ui, "✓ trivy: clean");
+  await expectText(ui, "  ✓ config: clean");
   expect(await ui.find({ type: "Text", text: /older than 7 days/ })).toBeUndefined();
   await ui.unmount();
 });
@@ -90,10 +90,10 @@ test("splits Trivy findings into config and dependencies", async ($: any, on: an
     ],
   });
   const ui = await open($, on, JSON.stringify(state));
-  await expectText(ui, " ✖ FINDINGS ");
-  await expectText(ui, "✖ trivy: findings");
-  await expectText(ui, "  ✔ config: clean");
-  await expectText(ui, "  ✖ dependencies: findings");
+  await expectText(ui, "✗ FINDINGS");
+  await expectText(ui, "✗ trivy: findings");
+  await expectText(ui, "  ✓ config: clean");
+  await expectText(ui, "  ✗ dependencies: findings");
   await expectText(ui, "Run agent-shield-scan in the repository to see the findings.");
   await ui.unmount();
 });
@@ -121,8 +121,8 @@ test("gives the reason and next step for a blocked scanner", async ($: any, on: 
     ],
   });
   const ui = await open($, on, JSON.stringify(state));
-  await expectText(ui, " ⚠ BLOCKED ");
-  await expectText(ui, "⚠ gitleaks: blocked");
+  await expectText(ui, "! BLOCKED");
+  await expectText(ui, "! gitleaks: blocked");
   await expectText(ui, "  Not installed. Install it with the AgentShield scanner tools step.");
   await expectText(ui, "  The scanner did not finish (exit 3).");
   await ui.unmount();
@@ -146,7 +146,7 @@ test("never copies an unrecognized value to the screen", async ($: any, on: any)
 
 test("warns when the scan is older than 7 days", async ($: any, on: any) => {
   const ui = await open($, on, JSON.stringify(record({ timestamp_utc: "2026-12-03T15:00:00Z" })));
-  await expectText(ui, "⚠ This scan is older than 7 days.");
+  await expectText(ui, "! This scan is older than 7 days.");
   await expectText(ui, "Last scan 2026-12-03 15:00 UTC · 10 d ago · staged files · 1.2 s");
   await ui.unmount();
 });
