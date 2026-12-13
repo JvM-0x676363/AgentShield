@@ -75,8 +75,10 @@ are enough repeated runs to define meaningful trend thresholds.
 Claude Mods are optional executable extensions, not a control boundary. The
 initial evaluation and admission criteria are in
 [CLAUDE-MODS.md](CLAUDE-MODS.md). A read-only security-posture panel is available as a local prototype using
-the existing sanitized scan-state record. Evaluate it in an approved
-non-production profile against the documented admission criteria. AgentShield does not deploy a Mod.
+the existing sanitized scan-state record. It was evaluated on 13 December
+2026 in Debian on WSL. It cannot run where the managed layer sets
+`allowManagedHooksOnly`, so it serves only hosts without that layer.
+AgentShield does not deploy a Mod.
 
 ## Antigravity local commits
 
