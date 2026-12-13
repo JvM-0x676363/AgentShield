@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.5 - 2026-12-13
+
 Upgrade note: re-run the installer or deploy on Windows hosts with the
 Antigravity CLI. The new deny and ask rules are added next to the old ones,
 which stay harmless.
