@@ -37,8 +37,20 @@ by the Git hook.
 This repository validates the scanner wrapper and package; it does not run the
 local scanner baseline as a blocking gate. A separately managed remote pipeline
 must own any blocking decision, its rules, and its Trivy database lifecycle.
-Remaining work: validate the wrapper on macOS, and evaluate an independently
+Remaining work: validate the wrapper on macOS, and add an independently
 maintained source-code scanner through normal pull requests.
+
+Opengrep, the LGPL-2.1 fork of Semgrep, was evaluated for that source-code
+scanner on 13 December 2026. See
+[OPENGREP-EVALUATION.md](OPENGREP-EVALUATION.md). Release 2.1.0 was downloaded
+by hand, and its cosign signatures were verified against the exact release
+workflow identity. On Windows 11 and Debian 13 WSL2 it ran offline with a
+local rules file. It reported the SQL concatenation in `vulnerable_query.py`
+and exited `1` with `--error`. It made no network connection unless a
+registry rule source was requested. It is a candidate for a later audit-only
+scanner with a pinned version, a verified digest and rules written in this
+repository. It is not part of the baseline. The opt-in `code-quality` MCP
+template stays on Semgrep, because Opengrep publishes no MCP server.
 
 On 13 December 2026, the scanner benchmark passed on Windows 11 and on
 Debian 13 WSL2, with no network access during the scans:
