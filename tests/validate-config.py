@@ -1512,12 +1512,30 @@ check('STATE_SUFFIX = "/.git-hooks/last-scan.json"' in _mod_source and
 
 _mod_calls = set(re.findall(r"\$\.(\w+)\.(\w+)", _mod_source))
 _mod_allowed_calls = {
-    ("command", "register"), ("env", "get"), ("fs", "read"),
+    ("clock", "now"), ("command", "register"), ("env", "get"), ("fs", "read"),
     ("ui", "open"), ("ui", "resolve"),
 }
 check(_mod_calls <= _mod_allowed_calls,
       "  Claude Mods panel uses read-only approved APIs",
       sorted(_mod_calls - _mod_allowed_calls) or "")
+
+# The panel shows "not recorded" for a scanner state it does not know, and
+# "not recognized" for a detail code: both hide what the scanner wrote.
+# trivy: not_applicable went unrecognized that way. Each state and fixed
+# detail code the scanner writes must be in the panel's own tables.
+_scan_source = read("scripts/scan/agent_shield_scan.py")
+_scan_states = set(re.findall(r'\bresult\("\w+", "(\w+)"', _scan_source))
+_scan_details = set(re.findall(r'\bdetail="(\w+)"', _scan_source))
+_m = re.search(r"const SCANNER_STATES = new Set\(\[([^\]]*)\]\);", _mod_source)
+_panel_states = set(re.findall(r'"(\w+)"', _m.group(1))) if _m else set()
+_m = re.search(r"const DETAIL_NOTES = \{(.*?)\n\};", _mod_source, re.S)
+_panel_details = set(re.findall(r"^  (\w+):", _m.group(1), re.M)) if _m else set()
+check(_scan_states and _scan_states <= _panel_states,
+      "  Claude Mods panel knows every scanner state the scanner writes",
+      sorted(_scan_states - _panel_states) or sorted(_scan_states))
+check(_scan_details and _scan_details <= _panel_details,
+      "  Claude Mods panel explains every fixed detail code the scanner writes",
+      sorted(_scan_details - _panel_details) or sorted(_scan_details))
 check('on("tool.' not in _mod_source and
       'on("permission.' not in _mod_source and
       'on("prompt.' not in _mod_source,

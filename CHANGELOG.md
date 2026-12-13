@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Fixed: the Claude Mods panel tests passed without testing the panel.**
+  The environment stub read the wrong field, so the panel never read the
+  state file. The tests now check the read, and 7 mutations of the panel each
+  make one fail. The panel also showed `trivy: not_applicable` as
+  `not recorded`. `validate-config.py` now fails when the scanner writes a
+  state or detail code that the panel does not know.
+- The Claude Mods panel now shows the age of the scan, with a warning after 7
+  days, and the scope and duration. It shows Trivy's config and dependency
+  results apart, and the reason and next step for a blocked scanner. A value
+  it does not know never reaches the screen.
+- Documentation: the panel cannot run on a host with the AgentShield managed
+  layer, because `allowManagedHooksOnly` loads no hooks from a plugin that
+  the user installs. The evaluation result is in `docs/CLAUDE-MODS.md`.
+
 ## 1.3.5 - 2026-12-13
 
 Upgrade note: re-run the installer or deploy on Windows hosts with the
