@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.4 - 2026-12-13
+
+Upgrade note: the `deploy` JSON result gains the field
+`scanner_version_mismatch`, and `schema_version` stays 1. Update any fleet
+parser that rejects unknown fields before you roll this release out.
+
 - The installers compare a scanner already on `PATH` with its pin in
   `policy/tools.json`. A different or unreadable version gives a `[WARN]`
   line, and the binary stays in place. The `deploy` JSON result lists those
