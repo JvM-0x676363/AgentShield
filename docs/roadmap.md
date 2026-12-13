@@ -51,8 +51,9 @@ Debian 13 WSL2, with no network access during the scans:
 On Debian, `install_security_tools_unix` downloaded the pinned versions and
 verified their SHA-256 before the run. The Windows host had Trivy 0.76.1
 from an earlier install, not the 0.74.0 pin. Both installers skip a scanner
-that is already on `PATH` and do not check its version, so the pin applies
-only to hosts without the scanner.
+that is already on `PATH`. They now compare its version with the pin and
+report a difference as a `[WARN]` line and in the `deploy` result's
+`scanner_version_mismatch`, but they leave the binary in place.
 
 ## Reproducible agent benchmarks
 

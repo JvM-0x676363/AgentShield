@@ -2689,6 +2689,41 @@ _operations = read("docs/OPERATIONS.md")
 for _term in ("Automation output modes", "duration_ms", "ownership_repair",
               "--output-mode", "-OutputMode"):
     check(_term in _operations, "  OPERATIONS.md: documents %s" % _term)
+check("scanner_version_mismatch" in _operations,
+      "  OPERATIONS.md: documents scanner_version_mismatch")
+
+# A scanner already on PATH skips the pinned download, so both installers must
+# compare its version with policy/tools.json inside that early-return branch
+# and report a mismatch; deploy carries the list into its JSON result.
+_sec_sh = read("lib/security-tools.sh")
+_sh_skip = re.search(r'if command -v "\$binary" >/dev/null 2>&1; then\n(.*?)\n        return 0\n    fi',
+                     _sec_sh, re.S)
+_sh_skip_body = _sh_skip.group(1) if _sh_skip else ""
+check('installed=$(_tools_installed_version "$binary")' in _sh_skip_body
+      and '[[ "$installed" == "$pinned" ]]' in _sh_skip_body
+      and 'SCANNER_VERSION_MISMATCH="${SCANNER_VERSION_MISMATCH:+' in _sh_skip_body,
+      "  security-tools.sh: an installed scanner is checked against the pin")
+_sec_ps = read("lib/SecurityTools.ps1")
+_ps_skip = re.search(r'if \(Get-Command \$tool\.binary -ErrorAction SilentlyContinue\) \{\n(.*?)\n        return\n    \}',
+                     _sec_ps, re.S)
+_ps_skip_body = _ps_skip.group(1) if _ps_skip else ""
+check('Get-InstalledToolVersion -Binary $tool.binary' in _ps_skip_body
+      and '$installed -eq $tool.version' in _ps_skip_body
+      and 'Write-Output $tool.binary' in _ps_skip_body,
+      "  SecurityTools.ps1: an installed scanner is checked against the pin")
+# The new %s sits right before log_path, so its argument must too.
+check('"scanner_version_mismatch":%s,"log_path":%s}' in _deploy_sh
+      and '"$MISMATCH_JSON" "$LOG_PATH_JSON" >&$ORIGINAL_STDOUT' in _deploy_sh,
+      "  deploy.sh: result carries scanner_version_mismatch in its printf slot")
+_deploy_ps = read("scripts/windows/deploy.ps1")
+_ps_init = _deploy_ps.find("$scannerVersionMismatch = @()")
+_ps_skip_gate = _deploy_ps.find("if ($SkipTools) {")
+check(0 <= _ps_init < _ps_skip_gate
+      and "$scannerVersionMismatch = @(Install-SecurityToolsWindows " in _deploy_ps
+      and "scanner_version_mismatch = @($scannerVersionMismatch)" in _deploy_ps,
+      "  deploy.ps1: result carries scanner_version_mismatch, initialized before -SkipTools")
+check("$null = Install-SecurityToolsWindows " in read("scripts/windows/install.ps1"),
+      "  install.ps1: discards the mismatch list instead of printing it")
 
 # Targets skipped due to OS must not leave blank blocks in logs.
 check("if not (sos and not o and not f)" in py_engine,

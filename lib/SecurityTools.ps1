@@ -8,6 +8,20 @@ function Get-ToolCatalog {
     return ([System.IO.File]::ReadAllText($path) | ConvertFrom-Json)
 }
 
+# Returns the first x.y.z in the scanner's version output, or "".
+function Get-InstalledToolVersion {
+    param([string]$Binary)
+    $versionArg = "version"
+    if ($Binary -eq "trivy") { $versionArg = "--version" }
+    $out = ""
+    try { $out = (& $Binary $versionArg 2>$null | Out-String) } catch { return "" }
+    $m = [regex]::Match($out, '\d+\.\d+\.\d+')
+    if ($m.Success) { return $m.Value }
+    return ""
+}
+
+# Writes the binary name to the pipeline when a scanner already on PATH has a
+# version other than the pin; writes nothing otherwise.
 function Install-PinnedBinaryToolWindows {
     param(
         [object]$Catalog,
@@ -18,7 +32,17 @@ function Install-PinnedBinaryToolWindows {
     $tool = $Catalog.tools.$ToolName
     if (-not $tool) { throw "Tool missing from catalog: $ToolName" }
     if (Get-Command $tool.binary -ErrorAction SilentlyContinue) {
-        Info "  OK $($tool.binary) already installed"
+        # A scanner already on PATH is left in place, but a version other than
+        # the pin is reported: the pin only governs hosts without the scanner.
+        $installed = Get-InstalledToolVersion -Binary $tool.binary
+        if ($installed -eq $tool.version) {
+            Info "  OK $($tool.binary) already installed ($installed)"
+        } else {
+            $shown = $installed
+            if (-not $shown) { $shown = "unknown" }
+            Warn "  $($tool.binary) $shown differs from the pin $($tool.version) in policy/tools.json; left unchanged"
+            Write-Output $tool.binary
+        }
         return
     }
     $asset = $tool.assets.'windows-x64'
@@ -52,6 +76,7 @@ function Install-PinnedBinaryToolWindows {
     }
 }
 
+# Returns the names of scanners left on PATH at a version other than the pin.
 function Install-SecurityToolsWindows {
     param(
         [string]$Root,

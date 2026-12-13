@@ -829,8 +829,15 @@ fi
 echo "AGENTSHIELD: RESULT status=$RESULT_STATUS runner=deploy scope=fleet managed=$MACHINE_OK dry_run=$DRY_FLAG selected=$ONLY profile=$POLICY_PROFILE"
 if [[ "$OUTPUT_MODE" != "Console" ]]; then
     DURATION_MS="$(( ($(date +%s) - STARTED_EPOCH) * 1000 ))"
-    printf '{"schema_version":1,"event":"result","run_id":"%s","started_at_utc":"%s","duration_ms":%s,"status":"%s","exit_code":%s,"runner":"deploy","scope":"fleet","selected":%s,"managed":%s,"dry_run":%s,"targets":{"ok":%s,"failed":%s},"log_path":%s}\n' \
-        "$RUN_ID" "$STARTED_AT_UTC" "$DURATION_MS" "$RESULT_STATUS" "$([[ "$RESULT_STATUS" == success ]] && echo 0 || echo 1)" "$SELECTED_JSON" "$([[ "$MACHINE_OK" == 1 ]] && echo true || echo false)" "$DRY_RUN" "${#SUCCESS[@]}" "${#FAILED[@]}" "$LOG_PATH_JSON" >&$ORIGINAL_STDOUT
+    # Scanners left on PATH at a version other than the pin; [] when none or
+    # when --skip-tools skipped the check.
+    MISMATCH_JSON="[]"
+    MISMATCH_LIST="${SCANNER_VERSION_MISMATCH:-}"
+    if [[ -n "$MISMATCH_LIST" ]]; then
+        MISMATCH_JSON="$(json_selected "${MISMATCH_LIST// /,}")"
+    fi
+    printf '{"schema_version":1,"event":"result","run_id":"%s","started_at_utc":"%s","duration_ms":%s,"status":"%s","exit_code":%s,"runner":"deploy","scope":"fleet","selected":%s,"managed":%s,"dry_run":%s,"targets":{"ok":%s,"failed":%s},"scanner_version_mismatch":%s,"log_path":%s}\n' \
+        "$RUN_ID" "$STARTED_AT_UTC" "$DURATION_MS" "$RESULT_STATUS" "$([[ "$RESULT_STATUS" == success ]] && echo 0 || echo 1)" "$SELECTED_JSON" "$([[ "$MACHINE_OK" == 1 ]] && echo true || echo false)" "$DRY_RUN" "${#SUCCESS[@]}" "${#FAILED[@]}" "$MISMATCH_JSON" "$LOG_PATH_JSON" >&$ORIGINAL_STDOUT
 fi
 
 if [[ "$RESULT_STATUS" == "failed" ]]; then

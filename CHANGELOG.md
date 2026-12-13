@@ -4,9 +4,13 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- The installers compare a scanner already on `PATH` with its pin in
+  `policy/tools.json`. A different or unreadable version gives a `[WARN]`
+  line, and the binary stays in place. The `deploy` JSON result lists those
+  scanners in the new `scanner_version_mismatch` field, for example
+  `["trivy"]`. Until now the pin applied only to hosts without the scanner.
 - Documentation: the scanner benchmark passes on Windows 11 and Debian 13
-  WSL2. The installers skip a scanner already on `PATH` without a version
-  check, so the pin applies only to hosts without the scanner.
+  WSL2.
 
 ## 1.3.3 - 2026-12-08
 

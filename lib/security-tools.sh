@@ -103,12 +103,36 @@ _tools_sha256() {
     fi
 }
 
+# Space-separated names of scanners found on PATH at a version other than the
+# pin in policy/tools.json. A string, not an array: Bash 3.2 (macOS) treats an
+# empty array as unbound under set -u.
+SCANNER_VERSION_MISMATCH=""
+
+# Prints the first x.y.z in the scanner's version output, or nothing.
+_tools_installed_version() {
+    local binary="$1" out=""
+    case "$binary" in
+        trivy) out=$("$binary" --version 2>/dev/null) || true ;;
+        *)     out=$("$binary" version 2>/dev/null) || true ;;
+    esac
+    printf '%s\n' "$out" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true
+}
+
 _install_pinned_binary_unix() {
     local tool="$1" platform="$2"
-    local binary file checksum url tmp actual extracted repo
+    local binary file checksum url tmp actual extracted repo pinned installed
     binary=$(_tools_catalog_value "$tool" package binary)
     if command -v "$binary" >/dev/null 2>&1; then
-        info "  OK $binary already installed"
+        # A scanner already on PATH is left in place, but a version other than
+        # the pin is reported: the pin only governs hosts without the scanner.
+        pinned=$(_tools_catalog_value "$tool" package version)
+        installed=$(_tools_installed_version "$binary")
+        if [[ "$installed" == "$pinned" ]]; then
+            info "  OK $binary already installed ($installed)"
+        else
+            warn "  $binary ${installed:-unknown} differs from the pin $pinned in policy/tools.json; left unchanged"
+            SCANNER_VERSION_MISMATCH="${SCANNER_VERSION_MISMATCH:+$SCANNER_VERSION_MISMATCH }$binary"
+        fi
         return 0
     fi
     file=$(_tools_catalog_value "$tool" "$platform" file)
