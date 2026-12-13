@@ -418,7 +418,7 @@ REGEX_ESPERADO = {
 }
 
 
-def _monta_regex(raiz, payload, paths):
+def _monta_regex(raiz, payload, paths, anywhere=None):
     monta_raiz(raiz, False)
     alvo_json = os.path.join(raiz, "targets", "teste.json")
     d = json.loads(io.open(alvo_json, encoding="utf-8").read())
@@ -429,6 +429,8 @@ def _monta_regex(raiz, payload, paths):
          "payload": payload, "profile_patch": REGEX_PATCH,
          "command_regex_by_os": {k: paths for k in ("windows", "linux", "darwin")}},
     ]
+    if anywhere is not None:
+        d["files"][0]["command_regex_any_position"] = anywhere
     io.open(alvo_json, "w", encoding="utf-8", newline="\n").write(
         json.dumps(d, indent=2, ensure_ascii=False) + "\n")
 
@@ -480,6 +482,76 @@ def cenario_command_regex():
             _, rc, saida = roda(motor, raiz, home, perfil="balanced")
             chk(rc == 1 and msg in saida and not os.listdir(home),
                 "command_regex_by_os [%s]: %s fails closed and writes nothing" % (motor, rotulo),
+                "rc=%d" % rc)
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+# Any-position form: deny and ask rules also match the command after a
+# separator, so "git status; curl x" cannot pass the curl deny rule.
+_AP_HEAD = "(.*[;&|({])?\\s*"
+_AP_TAIL = "([\\s;&|)}].*)?"
+REGEX_AP_ESPERADO = {
+    "balanced": {
+        "deny": ["command(regex:" + _AP_HEAD + "curl(\\.exe)?" + _AP_TAIL + ")",
+                 "command(regex:" + _AP_HEAD + "git config --global core\\.hooksPath" + _AP_TAIL + ")",
+                 "read_file(.env)", "command(regex:wget( .*)?)"],
+        "ask": ["command(*)",
+                "command(regex:" + _AP_HEAD + "a\\+b \\[x\\]\\{1\\}\\|\\^\\$\\?\\\\y" + _AP_TAIL + ")"],
+        "allow": ["command(regex:npm run( .*)?)", "command(regex:git status( .*)?)"]},
+    "strict": {
+        "deny": ["command(regex:" + _AP_HEAD + "curl(\\.exe)?" + _AP_TAIL + ")",
+                 "command(regex:" + _AP_HEAD + "git config --global core\\.hooksPath" + _AP_TAIL + ")",
+                 "read_file(.env)", "command(regex:wget( .*)?)"],
+        "ask": ["command(*)",
+                "command(regex:" + _AP_HEAD + "a\\+b \\[x\\]\\{1\\}\\|\\^\\$\\?\\\\y" + _AP_TAIL + ")",
+                "command(regex:" + _AP_HEAD + "npm run" + _AP_TAIL + ")"],
+        "allow": ["command(regex:git status( .*)?)"]},
+}
+
+
+def cenario_command_regex_any_position():
+    """command_regex_any_position: deny and ask rules match chained commands."""
+    listas = ["permissions.deny", "permissions.ask", "permissions.allow"]
+    anywhere = ["permissions.deny", "permissions.ask"]
+    bytes_por_motor = {}
+    for motor in ("py", "ps"):
+        bytes_por_motor[motor] = {}
+        for perfil, esperado in REGEX_AP_ESPERADO.items():
+            tmp = tempfile.mkdtemp(dir=TMPDIR)
+            raiz = os.path.join(tmp, "raiz")
+            home = os.path.join(tmp, "home")
+            os.makedirs(raiz)
+            os.makedirs(home)
+            _monta_regex(raiz, REGEX_PAYLOAD, listas, anywhere)
+            _, rc, _ = roda(motor, raiz, home, perfil=perfil)
+            escrito = _le_bytes(os.path.join(home, "rules.json"))
+            perm = json.loads(escrito.decode("utf-8")).get("permissions", {}) if escrito else {}
+            chk(rc == 0 and all(perm.get(k) == v for k, v in esperado.items()),
+                "command_regex_any_position [%s]: %s deny and ask match anywhere" % (motor, perfil),
+                "rc=%d got=%r" % (rc, perm))
+            _, rc2, saida2 = roda(motor, raiz, home, perfil=perfil)
+            chk(rc2 == 0 and "unchanged" in saida2,
+                "command_regex_any_position [%s]: %s rerun is unchanged" % (motor, perfil))
+            bytes_por_motor[motor][perfil] = escrito
+            shutil.rmtree(tmp, ignore_errors=True)
+    chk(bytes_por_motor["py"] == bytes_por_motor["ps"],
+        "command_regex_any_position: both engines write the SAME bytes")
+
+    msg = "command_regex_any_position must list distinct paths of command_regex_by_os"
+    casos = [("permissions.deny", "not a list"),
+             (["permissions.deny", "permissions.deny"], "repeat"),
+             (["permissions.mode"], "path outside command_regex_by_os")]
+    for motor in ("py", "ps"):
+        for anywhere_ruim, rotulo in casos:
+            tmp = tempfile.mkdtemp(dir=TMPDIR)
+            raiz = os.path.join(tmp, "raiz")
+            home = os.path.join(tmp, "home")
+            os.makedirs(raiz)
+            os.makedirs(home)
+            _monta_regex(raiz, REGEX_PAYLOAD, listas, anywhere_ruim)
+            _, rc, saida = roda(motor, raiz, home, perfil="balanced")
+            chk(rc == 1 and msg in saida and not os.listdir(home),
+                "command_regex_any_position [%s]: %s fails closed and writes nothing" % (motor, rotulo),
                 "rc=%d" % rc)
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -640,6 +712,7 @@ def main():
 
     cenario_perfil()
     cenario_command_regex()
+    cenario_command_regex_any_position()
 
     print("")
     print("=" * 78)

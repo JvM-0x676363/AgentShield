@@ -80,9 +80,15 @@ non-production profile against the documented admission criteria. AgentShield do
 
 ## Antigravity local commits
 
-Keep `git commit` in Ask. Before considering an opt-in Allow rule, test the
-candidate permission policy in a disposable Git repository and isolated user
-profile on Windows, Linux, and macOS. Record the CLI version, effective rules,
+Keep `git commit` in Ask. Decided on 13 December 2026 after a Windows run
+with CLI 1.5.30: chained lines such as `git status; git commit ...` matched no
+rule and ran without a prompt, and only the terminal sandbox stopped the
+commit, because it refuses writes to `.git`. An Allow rule for `git commit`
+needs those writes, so a chained line would then change the repository
+without approval. The deny and ask rules now also match chained commands
+(see `policy/vendor-antigravity.md`). Before considering an opt-in Allow
+rule again, test the candidate permission policy in a disposable Git
+repository and isolated user profile on Windows, Linux, and macOS. Record the CLI version, effective rules,
 actual tool decisions, and whether Git changed the fixture. Ordinary commits
 must run without approval; `--no-verify`, `-n`, `--amend`, and push must never
 run automatically. An agent response without a tool event is not evidence of

@@ -2151,10 +2151,34 @@ for _f in _ag_perm[:1]:
                     and not r.startswith("command(regex:")]
         check(not _prefixo, "  antigravity %s: no prefix command rule on Windows" % _perfil,
               ", ".join(_prefixo[:5]))
-        check("command(regex:curl( .*)?)" in _win.get("deny", []),
-              "  antigravity %s: Windows deny holds the field-tested curl rule" % _perfil)
-        check("command(regex:git config --global core\\.hooksPath( .*)?)" in _win.get("deny", []),
+        check("command(regex:(.*[;&|({])?\\s*curl(\\.exe)?([\\s;&|)}].*)?)" in _win.get("deny", []),
+              "  antigravity %s: Windows deny holds the any-position curl rule" % _perfil)
+        check("command(regex:(.*[;&|({])?\\s*git config --global core\\.hooksPath([\\s;&|)}].*)?)"
+              in _win.get("deny", []),
               "  antigravity %s: Windows rewrite escapes regex characters" % _perfil)
+        # CLI 1.5.30 ran "git status; curl --version": a start-only deny rule
+        # missed the chained curl. Each deny and ask command rule must catch
+        # its command at the start of the line and after "git status; ".
+        _orig = _apply_patch(_f, _perfil)["payload"]["permissions"]
+        _misses = []
+        for _k in ("deny", "ask"):
+            for _src, _dst in zip(_orig.get(_k, []), _win.get(_k, [])):
+                if not (_src.startswith("command(") and _src != "command(*)"
+                        and not _src.startswith("command(regex:")):
+                    continue
+                _cmd = _src[len("command("):-1]
+                _rx = re.compile(_dst[len("command(regex:"):-1])
+                for _line in (_cmd + " x", "git status; " + _cmd + " x"):
+                    if not _rx.fullmatch(_line):
+                        _misses.append("%s: %s" % (_k, _line))
+        check(not _misses, "  antigravity %s: Windows deny and ask catch chained commands" % _perfil,
+              "; ".join(_misses[:4]))
+        _allow_any = [r for r in _win.get("allow", []) if r.startswith("command(regex:(.*")]
+        check(not _allow_any, "  antigravity %s: Windows allow keeps start-only rules" % _perfil,
+              ", ".join(_allow_any[:3]))
+    check(_f.get("command_regex_any_position") == ["permissions.deny", "permissions.ask"],
+          "antigravity: deny and ask use the any-position form on Windows",
+          _f.get("command_regex_any_position"))
 check(bool(_com_regex), "targets using command_regex_by_os exist to verify",
       ", ".join(sorted(set(_com_regex))))
 

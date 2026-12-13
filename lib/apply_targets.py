@@ -201,12 +201,22 @@ def apply_profile_patch(spec, profile):
 REGEX_SPECIALS = "\\.^$|?*+()[]{}"
 
 
-def command_line_regex(rule):
+# Any-position form for deny and ask on Windows: the command may follow a
+# statement separator, a call operator, "(" or "{", and may end the line or be
+# followed by whitespace, a separator, ")" or "}". A single-word command also
+# matches with ".exe". With the start-only form, "git status; curl x" matched
+# only the allow rule for git status, and the denied curl ran.
+ANY_POSITION_HEAD = r"(.*[;&|({])?\s*"
+ANY_POSITION_TAIL = r"([\s;&|)}].*)?"
+
+
+def command_line_regex(rule, any_position=False):
     """command(x) -> command(regex:x( .*)?), escaping x as a literal.
 
     Antigravity matches command rules against the whole line in Windows
-    shells, so a prefix rule misses the command with arguments. Regex rules,
-    command(*) and non-command rules are returned unchanged.
+    shells, so a prefix rule misses the command with arguments. With
+    any_position, the rule also matches x later in a chained line. Regex
+    rules, command(*) and non-command rules are returned unchanged.
     """
     if not (rule.startswith("command(") and rule.endswith(")")):
         return rule
@@ -214,7 +224,10 @@ def command_line_regex(rule):
     if inner == "*" or inner.startswith("regex:"):
         return rule
     escaped = "".join("\\" + c if c in REGEX_SPECIALS else c for c in inner)
-    return "command(regex:" + escaped + "( .*)?)"
+    if not any_position:
+        return "command(regex:" + escaped + "( .*)?)"
+    exe = "" if " " in inner else r"(\.exe)?"
+    return "command(regex:" + ANY_POSITION_HEAD + escaped + exe + ANY_POSITION_TAIL + ")"
 
 
 def apply_command_regex_by_os(spec, os_key):
@@ -226,6 +239,12 @@ def apply_command_regex_by_os(spec, os_key):
     paths = (spec.get("command_regex_by_os") or {}).get(os_key)
     if not paths:
         return spec
+    anywhere = spec.get("command_regex_any_position", [])
+    if not (isinstance(anywhere, list) and all(isinstance(p, str) for p in anywhere)
+            and len(set(anywhere)) == len(anywhere)
+            and all(p in paths for p in anywhere)):
+        raise TargetError("command_regex_any_position must list distinct paths "
+                          "of command_regex_by_os")
     novo = copy.deepcopy(spec)
     payload = novo.get("payload")
     if not isinstance(payload, dict):
@@ -236,7 +255,7 @@ def apply_command_regex_by_os(spec, os_key):
             raise TargetError(f"command_regex_by_os: '{dotted}' is not a list")
         out = []
         for item in node[key]:
-            rule = command_line_regex(item)
+            rule = command_line_regex(item, dotted in anywhere) if isinstance(item, str) else item
             if rule in out:
                 raise TargetError(f"command_regex_by_os: '{rule}' repeated in '{dotted}'")
             out.append(rule)

@@ -15,7 +15,10 @@ written for:
 - `mcp(server/tool)`, `mcp(server/*)`, `mcp(*)`
 - `unsandboxed(prefix)`, `unsandboxed(*)` - an attempt to leave the sandbox;
   denied here. This control is supported only by Business/Enterprise plans;
-  elsewhere the rule documents intent but does not enforce it.
+  elsewhere the rule documents intent but does not enforce it. On other
+  accounts, CLI 1.5.30 ignores the rule and warns at every start, advising a
+  change to `command(...)`. Do not follow that advice: `command(*)` in deny
+  would block every command. The rule stays for the accounts that enforce it.
 
 Rules go in `permissions.allow` / `permissions.ask` / `permissions.deny`, and
 conflicts resolve in strict priority: **deny > ask > allow**. So a broad
@@ -73,6 +76,39 @@ prefix rules. On Linux they work: on Debian 13 with CLI 1.5.26 (8 December
 2026), the prefix rules refused `curl --version` and asked before
 `npm run probe`. A rule such as `command(regex:git push --force( .*)?)` still
 misses a flag placed elsewhere in the line, as a prefix rule does.
+
+### Chained commands on Windows
+
+The form `command(regex:x( .*)?)` matches only a line that starts with `x`.
+Observed with CLI 1.5.30 on Windows on 13 December 2026, under `balanced`:
+`git status; curl --version` matched no rule, so it ran in the sandbox
+without a prompt, past the `curl` deny rule. `git status; git commit ...`
+also ran without a prompt, past the `git commit` ask rule. The sandbox held:
+the chained `curl` had no network, `Invoke-WebRequest` could not resolve the
+host, a write to the user folder was refused, and the commit failed on
+`.git/index.lock`. `curl` alone was refused by the deny rule.
+
+The `deny` and `ask` rules on Windows therefore use an any-position form
+(manifest field `command_regex_any_position`):
+`command(regex:(.*[;&|({])?\s*x([\s;&|)}].*)?)`, plus `(\.exe)?` after a
+single-word command, so `curl.exe` and `$(curl ...)` match too.
+Different rule texts keep `deny > ask > allow`, so these rules win over any
+`allow` rule that matches the same line. The `allow` rules keep the
+start-only form, which does not match a chained line. Verified with CLI 1.5.30
+on the same machine after reinstalling `balanced`: as one call,
+`git status; curl --version` was refused by the deny rule, and
+`git status; git commit ...` asked for approval. `curl.exe --version` was
+refused, and `git status` ran without a prompt. When the agent splits a
+chained line into separate calls, each call meets its own rule; only a
+single call tests the chained form.
+
+This is friction, not containment. A rule still misses a command built at run
+time (`iex`), passed to another interpreter (`cmd /c curl`), written in
+another case (`CURL`), or placed on a new line. The containment is the
+terminal sandbox under `toolPermission: proceed-in-sandbox`; with
+`always-proceed`, a chained command would run outside it without a prompt.
+Linux and macOS keep prefix rules; how the CLI checks a chained line in POSIX
+shells is untested here.
 
 ### There is no managed layer
 

@@ -179,12 +179,16 @@
           "permissions.allow"
         ]
       },
+      "command_regex_any_position": [
+        "permissions.deny",
+        "permissions.ask"
+      ],
       "stricter_list_wins": [
         "deny",
         "ask",
         "allow"
       ],
-      "$notes": "CLI 1.5.25 runs a command without a prompt when the same rule text sits in both ask and allow, against the documented deny > ask > allow; a different allow text matching the same line still asks. The merge never removes rules, so a balanced install leaves npm run in allow and strict then adds it to ask. stricter_list_wins drops from each list the rules a stricter list holds. In Windows shells Antigravity matches command rules against the whole line (CLI 1.5.8+), so command(curl) misses 'curl --version'. On Windows the engines rewrite each command(x) to command(regex:x( .*)?) after the profile patch; CLI 1.5.25 refused 'curl --version' with that form. Linux and macOS keep prefix rules, which match arguments there; the docs describe regex matching per whitespace-separated token on those shells, and a pattern with spaces is untested there."
+      "$notes": "CLI 1.5.25 runs a command without a prompt when the same rule text sits in both ask and allow, against the documented deny > ask > allow; a different allow text matching the same line still asks. The merge never removes rules, so a balanced install leaves npm run in allow and strict then adds it to ask. stricter_list_wins drops from each list the rules a stricter list holds. In Windows shells Antigravity matches command rules against the whole line (CLI 1.5.8+), so command(curl) misses 'curl --version'. On Windows the engines rewrite each command(x) to command(regex:x( .*)?) after the profile patch; CLI 1.5.25 refused 'curl --version' with that form. That form matches only at the start of the line, so with CLI 1.5.30 'git status; curl --version' matched no rule and ran in the sandbox under proceed-in-sandbox, past the deny rule. command_regex_any_position makes the deny and ask rules match the command after a separator, a call operator, '(' or '{', and with '.exe'; deny > ask > allow holds for different rule texts, so they also win over any allow match. The allow rules keep the start-only form, which does not match a chained line. Linux and macOS keep prefix rules, which match arguments there; the docs describe regex matching per whitespace-separated token on those shells, and a pattern with spaces is untested there."
     },
     {
       "dest": {
