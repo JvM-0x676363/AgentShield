@@ -43,6 +43,8 @@ $ScriptDir = if (Test-Path (Join-Path $ScriptLocation "policy")) {
 }
 $script:RunId = [guid]::NewGuid().ToString()
 $script:StartedAtUtc = [DateTime]::UtcNow
+# Scanners left on PATH at a version other than the pin; stays empty under -SkipTools.
+$scannerVersionMismatch = @()
 
 if ($OutputMode -ne "Console") {
     $InformationPreference = "SilentlyContinue"
@@ -316,7 +318,7 @@ if ($SkipTools) {
 } else {
 
     . (Join-Path $ScriptDir "lib\SecurityTools.ps1")
-    Install-SecurityToolsWindows -Root $ScriptDir -DryRun ([bool]$DryRun) -IsAdmin ([bool]$isAdmin)
+    $scannerVersionMismatch = @(Install-SecurityToolsWindows -Root $ScriptDir -DryRun ([bool]$DryRun) -IsAdmin ([bool]$isAdmin))
 
 }
 Sep
@@ -769,6 +771,7 @@ if ($OutputMode -ne "Console") {
         managed = [bool]($machineOk -eq 1)
         dry_run = [bool]$DryRun.IsPresent
         targets = [ordered]@{ ok = $results.Success.Count; failed = $results.Failed.Count }
+        scanner_version_mismatch = @($scannerVersionMismatch)
         log_path = $LogPath
     } | ConvertTo-Json -Compress -Depth 4
 }

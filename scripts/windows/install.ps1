@@ -250,7 +250,7 @@ if ($SkipTools) {
     Info "-SkipTools -- tool download skipped"
 } else {
     . (Join-Path $ScriptDir "lib\SecurityTools.ps1")
-    Install-SecurityToolsWindows -Root $ScriptDir -DryRun ([bool]$DryRun) -IsAdmin ([bool]$IsAdmin)
+    $null = Install-SecurityToolsWindows -Root $ScriptDir -DryRun ([bool]$DryRun) -IsAdmin ([bool]$IsAdmin)
 
 Sep
 

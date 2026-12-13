@@ -138,7 +138,12 @@ sudo bash scripts/unix/install.sh --skip-tools --skip-vscode --output-mode Quiet
 The result has a versioned schema and includes `run_id`, `started_at_utc`,
 `duration_ms`, `status`, `exit_code`, `runner`, `scope`, `selected`, `managed`,
 `dry_run`, target counts, and the transcript path. On Unix, `log_path` is
-`null` for a dry-run or when logging cannot be initialized. Treat `status=failed`, a
+`null` for a dry-run or when logging cannot be initialized. The `deploy`
+result also has `scanner_version_mismatch`: the scanners found on `PATH` at a
+version other than the pin in `policy/tools.json`, for example `["trivy"]`.
+The installer leaves those binaries in place. The list is empty when every
+version matches, and also when `--skip-tools` / `-SkipTools` skipped the
+check or a Windows run had no administrator rights. Treat `status=failed`, a
 non-zero exit code, `managed=false`, or
 `dry_run=true` as distinct workflow outcomes.
 
