@@ -2203,15 +2203,47 @@ from apply_targets import apply_command_regex_by_os as _apply_regex  # noqa: E40
 # Wiring, anchored to the statement right after the profile patch in each
 # apply loop: a mention elsewhere in the file would not run the rewrite.
 check(re.search(r"spec = apply_profile_patch\(spec, PROFILE\)\n\s+spec = "
-                r"apply_command_regex_by_os\(spec, os_key\)\n\s+result = fn\(", py_engine),
-      "Python engine rewrites command rules right after the profile patch")
+                r"apply_command_regex_by_os\(spec, os_key\)\n\s+spec = "
+                r"apply_home_path_rules_by_os\(spec, os_key, home\)\n\s+result = fn\(", py_engine),
+      "Python engine rewrites command and home path rules right after the profile patch")
 check(re.search(r"\$spec = Get-ProfilePatchedSpec -Spec \$spec -ProfileName \$PolicyProfile\r?\n"
-                r"\s+\$spec = Get-CommandRegexSpec -Spec \$spec -Os \$Os\r?\n\s+\$msg = switch",
-                ps_engine),
-      "PowerShell engine rewrites command rules right after the profile patch")
+                r"\s+\$spec = Get-CommandRegexSpec -Spec \$spec -Os \$Os\r?\n"
+                r"\s+\$spec = Get-HomePathRulesSpec -Spec \$spec -Os \$Os -HomeDir \$HomeDir\r?\n"
+                r"\s+\$msg = switch", ps_engine),
+      "PowerShell engine rewrites command and home path rules right after the profile patch")
 check(re.search(r"spec = apply_profile_patch\(spec, PROFILE\)\n(?:.*\n){0,4}?\s+spec = "
                 r"apply_command_regex_by_os\(spec, os_key\)", read("tests/verify-install.py")),
       "verify-install applies command_regex_by_os after the profile patch")
+check(re.search(r"spec = apply_command_regex_by_os\(spec, os_key\)\n(?:.*\n){0,4}?\s+spec = "
+                r"apply_home_path_rules_by_os\(spec, os_key, home\)", read("tests/verify-install.py")),
+      "verify-install applies home_path_rules_by_os after the command rewrite")
+
+# CLI 1.5.30 on Windows ignored read_file(~/x) and write_file(~/x): a dummy
+# file was read and written past the rule, while the absolute forms refused
+# both. Every home path rule of every profile's Windows render must be
+# absolute, under the target HOME.
+from apply_targets import apply_home_path_rules_by_os as _apply_home  # noqa: E402
+for _f in [f for f in manifests.get("antigravity", {}).get("files", [])
+           if isinstance(f.get("payload"), dict) and "permissions" in f["payload"]][:1]:
+    check(_f.get("home_path_rules_by_os") == {"windows": ["permissions.deny"]},
+          "antigravity: Windows writes home path rules with the absolute HOME",
+          _f.get("home_path_rules_by_os"))
+    _tilde_src = [r for r in _f["payload"]["permissions"].get("deny", [])
+                  if r.startswith(("read_file(~/", "write_file(~/"))]
+    for _perfil in ("strict", "balanced", "developer"):
+        try:
+            _wd = _apply_home(_apply_regex(_apply_patch(_f, _perfil), "windows"),
+                              "windows", "C:\\Users\\probe")["payload"]["permissions"]["deny"]
+        except Exception as _exc:  # TargetError or a malformed manifest
+            check(False, "  antigravity %s: Windows home path render" % _perfil, str(_exc))
+            continue
+        _left = [r for k in ("deny", "ask", "allow") for r in
+                 (_wd if k == "deny" else []) if "(~/" in r]
+        _expected = [r.replace("(~/", "(C:/Users/probe/", 1) for r in _tilde_src]
+        _absent = [r for r in _expected if r not in _wd]
+        check(_tilde_src and not _left and not _absent,
+              "  antigravity %s: each Windows read_file/write_file home rule is absolute" % _perfil,
+              (_left + _absent)[:4] or len(_tilde_src))
 
 _ag_lists = ["permissions.deny", "permissions.ask", "permissions.allow"]
 _com_regex = []

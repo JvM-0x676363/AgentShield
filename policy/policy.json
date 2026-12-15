@@ -297,7 +297,7 @@
       "block_secret_reads": {
         "expressable": false,
         "gap": "read_file accepts exact paths and directories but no recursive filename glob to classify every new sensitive workspace name; no managed layer exists either.",
-        "mitigation": "Deny rules for known stores, sandboxing by default, and reapply/drift auditing. Secrets must remain outside the workspace and under the control of the operating system or secret manager."
+        "mitigation": "Deny rules for known stores, written with the absolute user folder on Windows where the CLI does not expand ~, and reapply/drift auditing. The terminal sandbox contains commands only, and allowNonWorkspaceAccess=false does not stop the file tools. Secrets must remain outside the workspace and under the control of the operating system or secret manager."
       },
       "block_runtime_secret_access": {
         "expressable": true,
@@ -317,7 +317,7 @@
       },
       "protect_agent_controls": {
         "expressable": true,
-        "mechanism": "permissions.deny write_file() for the Git settings, hook folders and shell profiles, on top of allowNonWorkspaceAccess=false; permissions.ask command(rm -rf) and command(rm -fr)"
+        "mechanism": "permissions.deny write_file() for the Git settings, hook folders and shell profiles, written with the absolute user folder on Windows; permissions.ask command(rm -rf) and command(rm -fr)"
       },
       "confirm_interpreters_and_infra": {
         "expressable": true,

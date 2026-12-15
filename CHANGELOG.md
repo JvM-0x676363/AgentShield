@@ -9,6 +9,18 @@ Upgrade note: re-run the installer or deploy. On Windows, set
 `~/.codex/config.toml` by hand, and turn off Enable Telemetry in the
 Antigravity CLI under `/config`, Account.
 
+- **Fixed: on Windows, the Antigravity file rules for the user folder
+  protected nothing.** CLI 1.5.30 does not expand `~` in `read_file()` and
+  `write_file()` rules: with a dummy file, a `read_file(~/x)` rule let the
+  file be read, and `write_file(~/x)` let it be written, while
+  `C:/Users/<user>/x` and `C:\Users\<user>\x` refused both. So
+  `read_file(~/.ssh)`, `~/.aws`, `~/.azure`, `~/.gnupg`, `~/.kube`,
+  `~/.npmrc`, `~/.git-credentials` and the other credential rules did not
+  apply on Windows. The new manifest field `home_path_rules_by_os` makes both
+  engines write those rules with the target user's folder, per profile in
+  `deploy`. Also, `allowNonWorkspaceAccess: false` did not stop the file
+  tools outside the workspace, unlike what the docs and the install note
+  said; they now say so.
 - **Fixed: an agent could disarm the Git hook through the file tools.** The
   `git config --global core.hooksPath` deny did not cover an edit of
   `~/.gitconfig` or of the hook file. Claude Code now denies `Edit()` and

@@ -556,6 +556,77 @@ def cenario_command_regex_any_position():
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+HOME_RULES_PAYLOAD = {"permissions": {
+    "deny": ["read_file(~/.ssh)", "write_file(~/.gitconfig)", "read_file(.env)",
+             "command(curl)", "write_file(.git/)", "read_file(~)"],
+    "ask": [],
+    "allow": ["read_file(~/notes)"]}}
+
+
+def _monta_home_rules(raiz, payload, home_paths):
+    monta_raiz(raiz, False)
+    alvo_json = os.path.join(raiz, "targets", "teste.json")
+    d = json.loads(io.open(alvo_json, encoding="utf-8").read())
+    d["files"] = [
+        {"dest": {k: "${HOME}/rules.json" for k in ("windows", "linux", "darwin")},
+         "format": "json", "strategy": "merge-permission-lists",
+         "list_parent": "permissions", "lists": ["deny", "ask", "allow"],
+         "payload": payload,
+         "home_path_rules_by_os": {k: home_paths for k in ("windows", "linux", "darwin")}},
+    ]
+    io.open(alvo_json, "w", encoding="utf-8", newline="\n").write(
+        json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+
+
+def cenario_home_path_rules():
+    """home_path_rules_by_os: read_file(~/x) and write_file(~/x) get the absolute HOME."""
+    normalizado = {}
+    for motor in ("py", "ps"):
+        tmp = tempfile.mkdtemp(dir=TMPDIR)
+        raiz = os.path.join(tmp, "raiz")
+        home = os.path.join(tmp, "home")
+        os.makedirs(raiz)
+        os.makedirs(home)
+        base = os.path.abspath(home).replace("\\", "/").rstrip("/")
+        _monta_home_rules(raiz, HOME_RULES_PAYLOAD, ["permissions.deny"])
+        _, rc, _ = roda(motor, raiz, home)
+        escrito = _le_bytes(os.path.join(home, "rules.json"))
+        perm = json.loads(escrito.decode("utf-8")).get("permissions", {}) if escrito else {}
+        esperado_deny = ["read_file(%s/.ssh)" % base, "write_file(%s/.gitconfig)" % base,
+                         "read_file(.env)", "command(curl)", "write_file(.git/)", "read_file(~)"]
+        chk(rc == 0 and perm.get("deny") == esperado_deny
+            and perm.get("allow") == ["read_file(~/notes)"],
+            "home_path_rules_by_os [%s]: listed rules get the absolute HOME, others stay" % motor,
+            "rc=%d got=%r" % (rc, perm))
+        _, rc2, saida2 = roda(motor, raiz, home)
+        chk(rc2 == 0 and "unchanged" in saida2,
+            "home_path_rules_by_os [%s]: rerun is unchanged" % motor)
+        normalizado[motor] = (escrito or b"").replace(base.encode("utf-8"), b"<HOME>")
+        shutil.rmtree(tmp, ignore_errors=True)
+    chk(normalizado["py"] == normalizado["ps"] and b"<HOME>" in normalizado["py"],
+        "home_path_rules_by_os: both engines write the SAME bytes, apart from the HOME")
+
+    for motor in ("py", "ps"):
+        for rotulo, payload in (
+                ("deny not a list", {"permissions": {"deny": "read_file(~/.ssh)", "ask": [], "allow": []}}),
+                ("repeat after the rewrite", None)):
+            tmp = tempfile.mkdtemp(dir=TMPDIR)
+            raiz = os.path.join(tmp, "raiz")
+            home = os.path.join(tmp, "home")
+            os.makedirs(raiz)
+            os.makedirs(home)
+            if payload is None:
+                base = os.path.abspath(home).replace("\\", "/").rstrip("/")
+                payload = {"permissions": {"deny": ["read_file(~/.ssh)", "read_file(%s/.ssh)" % base],
+                                           "ask": [], "allow": []}}
+            _monta_home_rules(raiz, payload, ["permissions.deny"])
+            _, rc, saida = roda(motor, raiz, home)
+            chk(rc == 1 and "home_path_rules_by_os" in saida and not os.listdir(home),
+                "home_path_rules_by_os [%s]: %s fails closed and writes nothing" % (motor, rotulo),
+                "rc=%d" % rc)
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 DEDUP_PAYLOAD = {"permissions": {
     "deny": ["command(curl)"],
     "ask": ["command(npm run)", "command(git push)"],
@@ -713,6 +784,7 @@ def main():
     cenario_perfil()
     cenario_command_regex()
     cenario_command_regex_any_position()
+    cenario_home_path_rules()
 
     print("")
     print("=" * 78)

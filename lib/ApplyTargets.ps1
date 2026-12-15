@@ -451,6 +451,45 @@ function Get-CommandRegexSpec {
     return $copy
 }
 
+# Counterpart of apply_home_path_rules_by_os in lib/apply_targets.py:
+# read_file(~/x) and write_file(~/x) become the target HOME as an absolute
+# path with "/". Antigravity CLI 1.5.30 on Windows does not expand "~" there.
+function Get-HomePathRulesSpec {
+    param($Spec, [string]$Os, [string]$HomeDir)
+    if (-not ($Spec.PSObject.Properties.Name -contains "home_path_rules_by_os")) { return $Spec }
+    if (-not ($Spec.home_path_rules_by_os.PSObject.Properties.Name -contains $Os)) { return $Spec }
+    $paths = @($Spec.home_path_rules_by_os.$Os)
+    if ($paths.Count -eq 0) { return $Spec }
+    if (-not $HomeDir) { throw "home_path_rules_by_os requires a target HOME" }
+    $base = $HomeDir.Replace("\", "/").TrimEnd("/")
+    $copy = Copy-JsonValue $Spec
+    if ($null -eq $copy.payload -or -not ($copy.payload -is [System.Management.Automation.PSCustomObject])) {
+        throw "home_path_rules_by_os requires a 'payload' object"
+    }
+    foreach ($dotted in $paths) {
+        $at = Get-PatchNode -Payload $copy.payload -Dotted $dotted
+        $current = $at.Node.($at.Key)
+        if (-not ($current -is [System.Array])) { throw "home_path_rules_by_os: '$dotted' is not a list" }
+        $out = @()
+        foreach ($item in $current) {
+            $rule = $item
+            if ($item -is [string]) {
+                foreach ($tool in @("read_file", "write_file")) {
+                    $prefix = $tool + "(~/"
+                    if ($item.StartsWith($prefix, [System.StringComparison]::Ordinal) -and $item.EndsWith(")", [System.StringComparison]::Ordinal)) {
+                        $rule = $tool + "(" + $base + "/" + $item.Substring($prefix.Length)
+                        break
+                    }
+                }
+            }
+            if ($out -ccontains $rule) { throw "home_path_rules_by_os: '$rule' repeated in '$dotted'" }
+            $out += $rule
+        }
+        $at.Node.($at.Key) = [object[]]$out
+    }
+    return $copy
+}
+
 function Set-PayloadByOs {
     param($Spec, [string]$HomeDir, [string]$Os)
 
@@ -1131,6 +1170,7 @@ function Invoke-Target {
         try {
             $spec = Get-ProfilePatchedSpec -Spec $spec -ProfileName $PolicyProfile
             $spec = Get-CommandRegexSpec -Spec $spec -Os $Os
+            $spec = Get-HomePathRulesSpec -Spec $spec -Os $Os -HomeDir $HomeDir
             $msg = switch ($spec.strategy) {
                 "overwrite"              { Invoke-Overwrite            -Spec $spec -Dst $dst -RootDir $RootDir -Dry $Dry }
                 "remove"                 { Invoke-Remove               -Spec $spec -Dst $dst -RootDir $RootDir -Dry $Dry }
