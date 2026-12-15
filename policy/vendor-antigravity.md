@@ -52,10 +52,35 @@ directory covers its contents recursively. Its only wildcard is the global
 `*`, not a filename glob, so `read_file(.env)` protects the root `.env` but
 cannot mean "every nested .env". This deployment denies known sensitive
 workspace paths and credential stores; an invented sensitive filename inside a
-workspace cannot be classified generically by this grammar. Keep secrets out
-of workspaces and rely on the terminal sandbox plus `allowNonWorkspaceAccess:
-false` as the containment boundary. This remains an audit-only layer because
-the user can edit its configuration.
+workspace cannot be classified generically by this grammar. The terminal
+sandbox contains commands, not the file tools: with CLI 1.5.30 on Windows,
+`allowNonWorkspaceAccess: false` did not stop `read_file` or `write_file` on a
+file outside the workspace, with no prompt. For those tools, the deny rules
+are the only control here. This remains an audit-only layer because the user
+can edit its configuration.
+
+### Windows needs absolute paths in file rules
+
+Observed with CLI 1.5.30 on Windows on 15 December 2026, with dummy files in
+the user folder and one deny rule per file:
+
+| Rule | `read_file` | `write_file` |
+|---|---|---|
+| `~/agentshield-probe.txt` | read | written |
+| `C:\Users\<user>\agentshield-probe.txt` | refused | refused |
+| `C:/Users/<user>/agentshield-probe.txt` | refused | refused |
+| no rule | read, no prompt | written, no prompt |
+
+The CLI does not expand `~` in these rules on Windows, so every
+`read_file(~/...)` rule, `~/.ssh` and `~/.aws` included, protected nothing
+there before this was found. The manifest field `home_path_rules_by_os` makes
+both engines write the `deny` rules with the target user's folder, as
+`read_file(C:/Users/<user>/.ssh)`; `deploy` writes each profile's own path.
+Linux and macOS keep `~`; whether the CLI expands it there is untested.
+After reinstalling with that field, CLI 1.5.30 refused a write to
+`C:\Users\<user>\.zprofile` (a file rule) and to a new file inside
+`C:\Users\<user>\.git-hooks` (a folder rule), each with "Matches
+user-configured deny rule".
 
 ### Windows needs full-line rules
 
@@ -109,6 +134,20 @@ terminal sandbox under `toolPermission: proceed-in-sandbox`; with
 `always-proceed`, a chained command would run outside it without a prompt.
 Linux and macOS keep prefix rules; how the CLI checks a chained line in POSIX
 shells is untested here.
+
+### Control files, secrets and telemetry
+
+`deny` holds `write_file()` for `~/.gitconfig`, `~/.config/git/config`,
+`~/.git-hooks`, `~/.git-template`, the shell profiles and the PowerShell
+profile folders. It also holds `read_file()` for `~/.config/gh`,
+`~/.gem/credentials` and `~/.cargo/credentials.toml`. On Windows these rules
+are written with the absolute path (see above), and they are the only control
+on those files: `allowNonWorkspaceAccess: false` does not stop the file tools.
+`rm -rf` and `rm -fr` are in `ask`.
+
+The CLI stores Enable Telemetry with the account, not in `settings.json`, and
+documents no admin setting, so the package cannot turn it off. Turn it off in
+`/config` under Account. The app has its own toggle.
 
 ### There is no managed layer
 

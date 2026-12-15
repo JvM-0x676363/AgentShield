@@ -25,3 +25,12 @@ web_search = "cached"
 # This egress control is enforced by the OS sandbox rather than command-name
 # matching, so it applies to all binaries.
 network_access = false
+
+# Telemetry off by default: analytics.enabled = false disables the built-in
+# Statsig metrics exporter, and feedback.enabled = false disables /feedback.
+# Defaults, not enforcement: a user can turn them back on.
+[analytics]
+enabled = false
+
+[feedback]
+enabled = false

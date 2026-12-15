@@ -79,7 +79,21 @@
             "read_file(~/.npmrc)",
             "read_file(~/.pypirc)",
             "read_file(~/.terraform.d/credentials.tfrc.json)",
+            "read_file(~/.config/gh)",
+            "read_file(~/.gem/credentials)",
+            "read_file(~/.cargo/credentials.toml)",
             "write_file(~/.ssh)",
+            "write_file(~/.gitconfig)",
+            "write_file(~/.config/git/config)",
+            "write_file(~/.git-hooks)",
+            "write_file(~/.git-template)",
+            "write_file(~/.bashrc)",
+            "write_file(~/.bash_profile)",
+            "write_file(~/.profile)",
+            "write_file(~/.zshrc)",
+            "write_file(~/.zprofile)",
+            "write_file(~/Documents/PowerShell)",
+            "write_file(~/Documents/WindowsPowerShell)",
             "write_file(.git/)",
             "command(curl)",
             "command(wget)",
@@ -126,6 +140,8 @@
             "command(git config --global)",
             "command(git submodule update)",
             "command(git reset --hard)",
+            "command(rm -rf)",
+            "command(rm -fr)",
             "command(git clean)",
             "command(git rebase)",
             "command(git restore)",
@@ -183,12 +199,17 @@
         "permissions.deny",
         "permissions.ask"
       ],
+      "home_path_rules_by_os": {
+        "windows": [
+          "permissions.deny"
+        ]
+      },
       "stricter_list_wins": [
         "deny",
         "ask",
         "allow"
       ],
-      "$notes": "CLI 1.5.25 runs a command without a prompt when the same rule text sits in both ask and allow, against the documented deny > ask > allow; a different allow text matching the same line still asks. The merge never removes rules, so a balanced install leaves npm run in allow and strict then adds it to ask. stricter_list_wins drops from each list the rules a stricter list holds. In Windows shells Antigravity matches command rules against the whole line (CLI 1.5.8+), so command(curl) misses 'curl --version'. On Windows the engines rewrite each command(x) to command(regex:x( .*)?) after the profile patch; CLI 1.5.25 refused 'curl --version' with that form. That form matches only at the start of the line, so with CLI 1.5.30 'git status; curl --version' matched no rule and ran in the sandbox under proceed-in-sandbox, past the deny rule. command_regex_any_position makes the deny and ask rules match the command after a separator, a call operator, '(' or '{', and with '.exe'; deny > ask > allow holds for different rule texts, so they also win over any allow match. The allow rules keep the start-only form, which does not match a chained line. Linux and macOS keep prefix rules, which match arguments there; the docs describe regex matching per whitespace-separated token on those shells, and a pattern with spaces is untested there."
+      "$notes": "CLI 1.5.25 runs a command without a prompt when the same rule text sits in both ask and allow, against the documented deny > ask > allow; a different allow text matching the same line still asks. The merge never removes rules, so a balanced install leaves npm run in allow and strict then adds it to ask. stricter_list_wins drops from each list the rules a stricter list holds. In Windows shells Antigravity matches command rules against the whole line (CLI 1.5.8+), so command(curl) misses 'curl --version'. On Windows the engines rewrite each command(x) to command(regex:x( .*)?) after the profile patch; CLI 1.5.25 refused 'curl --version' with that form. That form matches only at the start of the line, so with CLI 1.5.30 'git status; curl --version' matched no rule and ran in the sandbox under proceed-in-sandbox, past the deny rule. command_regex_any_position makes the deny and ask rules match the command after a separator, a call operator, '(' or '{', and with '.exe'; deny > ask > allow holds for different rule texts, so they also win over any allow match. The allow rules keep the start-only form, which does not match a chained line. Linux and macOS keep prefix rules, which match arguments there; the docs describe regex matching per whitespace-separated token on those shells, and a pattern with spaces is untested there. On Windows, CLI 1.5.30 does not expand '~' in read_file() and write_file() rules: with a dummy file, read_file(~/x) and write_file(~/x) let the file be read and written, while C:/Users/<user>/x and C:\\Users\\<user>\\x refused both. home_path_rules_by_os makes both engines write those rules with the target HOME as an absolute path. Linux and macOS keep '~', untested there. allowNonWorkspaceAccess=false did not stop the file tools either: a file outside the workspace with no rule was read and written without a prompt."
     },
     {
       "dest": {
@@ -249,7 +270,7 @@
     }
   ],
   "notes": [
-    "Current documentation confirms that read_file(.env) is relative to the workspace root and directories are recursive. No filename glob exists: the rule protects root .env/.env.local, not arbitrary nested .env files. Keep secrets outside the workspace; sandbox and allowNonWorkspaceAccess=false provide the containment boundary.",
+    "Current documentation confirms that read_file(.env) is relative to the workspace root and directories are recursive. No filename glob exists: the rule protects root .env/.env.local, not arbitrary nested .env files. Keep secrets outside the workspace. The sandbox contains commands only: with CLI 1.5.30 on Windows, allowNonWorkspaceAccess=false did not stop read_file or write_file outside the workspace, so the deny rules are the only control on those tools. On Windows the engines write those rules with the absolute user folder, because the CLI does not expand '~' there.",
     "Context is hierarchical and concatenated: ~/.gemini/GEMINI.md (global) + repo GEMINI.md + per directory. The file closest to cwd comes later and wins in conflicts, so global guidelines act as defaults, not hard ceilings."
   ]
 }

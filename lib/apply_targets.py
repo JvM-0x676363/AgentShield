@@ -230,6 +230,47 @@ def command_line_regex(rule, any_position=False):
     return "command(regex:" + ANY_POSITION_HEAD + escaped + exe + ANY_POSITION_TAIL + ")"
 
 
+HOME_PATH_TOOLS = ("read_file", "write_file")
+
+
+def apply_home_path_rules_by_os(spec, os_key, home):
+    """read_file(~/x) and write_file(~/x) -> the target HOME as an absolute path.
+
+    Antigravity CLI 1.5.30 on Windows does not expand "~" in these rules: a
+    read_file(~/x) rule let the file be read, while C:/Users/<user>/x and
+    C:\\Users\\<user>\\x both refused it. The path uses "/" so the rule needs no
+    escaping in JSON. Other rules are kept as written.
+    """
+    paths = (spec.get("home_path_rules_by_os") or {}).get(os_key)
+    if not paths:
+        return spec
+    if not home:
+        raise TargetError("home_path_rules_by_os requires a target HOME")
+    base = home.replace("\\", "/").rstrip("/")
+    novo = copy.deepcopy(spec)
+    payload = novo.get("payload")
+    if not isinstance(payload, dict):
+        raise TargetError("home_path_rules_by_os requires a 'payload' object")
+    for dotted in paths:
+        node, key = _patch_node(payload, dotted)
+        if not isinstance(node[key], list):
+            raise TargetError(f"home_path_rules_by_os: '{dotted}' is not a list")
+        out = []
+        for item in node[key]:
+            rule = item
+            if isinstance(item, str):
+                for tool in HOME_PATH_TOOLS:
+                    prefix = tool + "(~/"
+                    if item.startswith(prefix) and item.endswith(")"):
+                        rule = tool + "(" + base + "/" + item[len(prefix):]
+                        break
+            if rule in out:
+                raise TargetError(f"home_path_rules_by_os: '{rule}' repeated in '{dotted}'")
+            out.append(rule)
+        node[key] = out
+    return novo
+
+
 def apply_command_regex_by_os(spec, os_key):
     """Rewrites the listed command lists to full-line regex rules for os_key.
 
@@ -833,6 +874,7 @@ def apply_target(target, root, home, os_key, dry_run):
         try:
             spec = apply_profile_patch(spec, PROFILE)
             spec = apply_command_regex_by_os(spec, os_key)
+            spec = apply_home_path_rules_by_os(spec, os_key, home)
             result = fn(spec, dst, root, dry_run)
             if dry_run:
                 result = dry_run_result(result)
