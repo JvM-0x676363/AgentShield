@@ -136,6 +136,27 @@ Three rule-authoring facts, learned the hard way:
   form and resolves correctly on all three - prefer it, and keep the absolute
   variants only as extra coverage for other users on the same host.
 
+**The `core.hooksPath` deny does not protect the file that holds it.** The
+Edit tool could change `~/.gitconfig` or the hook in `~/.git-hooks/` and
+disarm the local scan without running any denied command. A shell profile
+(`~/.bashrc`, `~/.zshrc`, `~/.profile`, the PowerShell profile) is the same
+kind of target: a line added there runs in every later session. So `deny`
+holds `Edit()` for `~/.gitconfig`, `~/.config/git/config`, `~/.git-hooks/**`,
+`~/.git-template/**`, the shell profiles, and `~/Documents/PowerShell/**` and
+`~/Documents/WindowsPowerShell/**`. Like every `Edit()` rule, these stop the
+file tools only, not a shell redirect. A PowerShell profile under a
+redirected Documents folder (OneDrive) is not matched. `rm -rf` and `rm -fr`
+are in `ask`, in the same way as `git reset --hard`; `rm -r -f` and
+`Remove-Item -Recurse` do not match.
+
+Telemetry is off: managed settings set `env.DISABLE_TELEMETRY` and
+`env.DISABLE_ERROR_REPORTING` to `1`, and a managed key wins over the same key
+in user settings. Any non-empty value opts out, `0` included. The user-scope
+fallback adds the `env` block only when the file has none.
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is not used, because it also stops
+auto-updates. `enableAllProjectMcpServers: false` keeps each server in a
+project `.mcp.json` behind its own approval; a repository can ship that file.
+
 ### Three places a CLAUDE.md can live
 
 Memory files are **concatenated**, not overridden - a later file does not win

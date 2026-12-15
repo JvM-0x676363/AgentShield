@@ -857,6 +857,96 @@ check(bool(_vi_mmk) and 'spec.get("omitted_at_zero"' in _vi_mmk.group(0)
       "verify-install reads omitted_at_zero inside the merge-missing-keys check")
 
 # =============================================================================
+section("4b. Policy paths, control files and telemetry reach every tool")
+# =============================================================================
+# Driven by policy.json, so a path added there must reach each tool, and a rule
+# removed from a manifest fails here. Membership is exact: a rule that only
+# mentions the path in a comment or a longer pattern does not count.
+def _permissions_of(mid):
+    for _f in manifests.get(mid, {}).get("files", []):
+        _pp = (_f.get("payload") or {}).get("permissions")
+        if isinstance(_pp, dict) and "deny" in _pp:
+            return _pp
+    return {}
+
+
+def _antigravity_path(path):
+    return path[:-3] if path.endswith("/**") else path
+
+
+_home_secret_paths = [p for p in intents["block_secret_reads"]["paths"] if p.startswith("~/")]
+_control_paths = intents["protect_agent_controls"]["edit_paths"]
+_confirm_cmds = intents["protect_agent_controls"]["confirm_commands"]
+
+for _mid in ("claude-code", "claude-managed"):
+    _pp = _permissions_of(_mid)
+    _missing = [r for p in _home_secret_paths for r in ("Read(%s)" % p, "Edit(%s)" % p)
+                if r not in _pp.get("deny", [])]
+    check(not _missing, "  %s: denies Read and Edit of each profile secret path" % _mid,
+          _missing[:6] or "")
+    _missing = ["Edit(%s)" % p for p in _control_paths if "Edit(%s)" % p not in _pp.get("deny", [])]
+    check(not _missing, "  %s: denies Edit of the Git hook settings and shell profiles" % _mid,
+          _missing[:6] or "")
+    _missing = ["Bash(%s:*)" % c for c in _confirm_cmds if "Bash(%s:*)" % c not in _pp.get("ask", [])]
+    check(not _missing, "  %s: asks before a recursive forced delete" % _mid, _missing or "")
+
+_pp = _permissions_of("antigravity")
+_missing = ["read_file(%s)" % _antigravity_path(p) for p in _home_secret_paths
+            if "read_file(%s)" % _antigravity_path(p) not in _pp.get("deny", [])]
+check(not _missing, "  antigravity: denies read_file of each profile secret path", _missing[:6] or "")
+_missing = ["write_file(%s)" % _antigravity_path(p) for p in _control_paths
+            if "write_file(%s)" % _antigravity_path(p) not in _pp.get("deny", [])]
+check(not _missing, "  antigravity: denies write_file of the Git hook settings and shell profiles",
+      _missing[:6] or "")
+_missing = ["command(%s)" % c for c in _confirm_cmds if "command(%s)" % c not in _pp.get("ask", [])]
+check(not _missing, "  antigravity: asks before a recursive forced delete", _missing or "")
+
+if tomllib:
+    with open(os.path.join(ROOT, req), "rb") as fh:
+        _rq_win = tomllib.load(fh)
+    for _profile_name in ("security_readonly", "security_workspace"):
+        _fs = _rq_win.get("permissions", {}).get(_profile_name, {}).get("filesystem", {})
+        _missing = [_antigravity_path(p) for p in _home_secret_paths
+                    if _fs.get(_antigravity_path(p)) != "deny"]
+        check(not _missing, "  codex Windows %s: denies each profile secret path" % _profile_name,
+              _missing or "")
+    for _rel in (req, "policy/codex-requirements-unix.toml"):
+        with open(os.path.join(ROOT, _rel), "rb") as fh:
+            _rules = tomllib.load(fh).get("rules", {}).get("prefix_rules", [])
+        for _cmd in _confirm_cmds:
+            _tool, _flag = _cmd.split()
+            _hit = any(r.get("decision") in ("prompt", "forbidden")
+                       and len(r.get("pattern", [])) == 2
+                       and r["pattern"][0] == {"token": _tool}
+                       and (r["pattern"][1].get("token") == _flag
+                            or _flag in r["pattern"][1].get("any_of", []))
+                       for r in _rules)
+            check(_hit, "  %s: prompts before '%s'" % (_rel, _cmd))
+
+# Telemetry: Claude Code reads DISABLE_* from env; the managed copy wins over
+# user settings. Codex reads analytics/feedback from managed_config.toml on
+# Linux and macOS only.
+_managed_settings = next((f.get("payload", {}) for f in manifests["claude-managed"]["files"]
+                          if f.get("dest", {}).get("linux") == "/etc/claude-code/managed-settings.json"), {})
+_user_defaults = next((f.get("payload", {}) for f in manifests["claude-code"]["files"]
+                       if f.get("strategy") == "merge-missing-keys"
+                       and f.get("dest", {}).get("linux") == "${HOME}/.claude/settings.json"), {})
+for _label, _pl in (("claude-managed", _managed_settings), ("claude-code user fallback", _user_defaults)):
+    _env = _pl.get("env", {})
+    check(_env.get("DISABLE_TELEMETRY") == "1" and _env.get("DISABLE_ERROR_REPORTING") == "1",
+          "  %s: env turns off telemetry and error reporting" % _label, _env or "")
+    check(_pl.get("enableAllProjectMcpServers") is False,
+          "  %s: project MCP servers are not approved in bulk" % _label,
+          _pl.get("enableAllProjectMcpServers"))
+if tomllib:
+    with open(os.path.join(ROOT, "policy/codex-managed-defaults.toml"), "rb") as fh:
+        _codex_defaults = tomllib.load(fh)
+    check(_codex_defaults.get("analytics", {}).get("enabled") is False
+          and _codex_defaults.get("feedback", {}).get("enabled") is False,
+          "  codex managed defaults: analytics and feedback off",
+          {k: _codex_defaults.get(k) for k in ("analytics", "feedback")})
+
+# =============================================================================
 section("5. Permission rules (syntax and coherence)")
 # =============================================================================
 RULE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*\(.+\)$")

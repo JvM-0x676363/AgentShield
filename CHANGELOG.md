@@ -4,6 +4,35 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+Upgrade note: re-run the installer or deploy. On Windows, set
+`analytics.enabled = false` and `feedback.enabled = false` in
+`~/.codex/config.toml` by hand, and turn off Enable Telemetry in the
+Antigravity CLI under `/config`, Account.
+
+- **Fixed: an agent could disarm the Git hook through the file tools.** The
+  `git config --global core.hooksPath` deny did not cover an edit of
+  `~/.gitconfig` or of the hook file. Claude Code now denies `Edit()` and
+  Antigravity denies `write_file()` for `~/.gitconfig`,
+  `~/.config/git/config`, `~/.git-hooks`, `~/.git-template` and the shell
+  profiles (`~/.bashrc`, `~/.bash_profile`, `~/.profile`, `~/.zshrc`,
+  `~/.zprofile`, the PowerShell profile folders). In Codex the workspace
+  sandbox already refuses writes outside the workspace.
+- More secret paths are denied: `~/.config/gh` (GitHub CLI token),
+  `~/.gem/credentials` and `~/.cargo/credentials.toml`, in Claude Code,
+  Antigravity and the Codex Windows profiles.
+- `rm -rf` and `rm -fr` now ask for approval in Claude Code, Codex and
+  Antigravity.
+- Telemetry is off where the product allows it. Claude Code managed settings
+  set `DISABLE_TELEMETRY` and `DISABLE_ERROR_REPORTING`; the user-scope
+  fallback adds them when the file has no `env` block. Codex on Linux and
+  macOS gets `analytics.enabled = false` and `feedback.enabled = false` as
+  managed defaults. The Antigravity CLI keeps the setting with the account, so
+  it stays manual.
+- Claude Code sets `enableAllProjectMcpServers: false`, so each server of a
+  project `.mcp.json` needs its own approval.
+- `validate-config.py` section 4b checks each new path, command and setting
+  against `policy.json`, including the new intent `protect_agent_controls`.
+
 - **Fixed: the Claude Mods panel tests passed without testing the panel.**
   The environment stub read the wrong field, so the panel never read the
   state file. The tests now check the read, and 7 mutations of the panel each

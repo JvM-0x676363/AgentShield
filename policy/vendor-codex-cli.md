@@ -96,3 +96,22 @@ weaker network isolation and does not support denied read paths.
   detects this and warns. A repo-level `AGENTS.md` also takes precedence over
   the global one on conflicts, so global guidance here is a default, not a
   ceiling.
+
+### Telemetry, control files and deletes
+
+- **Telemetry.** On Linux and macOS, `managed_config.toml` sets
+  `analytics.enabled = false` (no Statsig metrics exporter) and
+  `feedback.enabled = false` (no `/feedback`). These are defaults that a user
+  can change. Windows clients ignore that file, and AgentShield never writes
+  `config.toml`, so on Windows the developer sets both keys in
+  `~/.codex/config.toml`. Codex 0.172 knows both keys: in `config.toml`, a
+  string value for either one fails the load, while a misspelled table is
+  ignored. Loading them from `/etc/codex/managed_config.toml` itself was not
+  tested here.
+- **Control files.** `security_workspace` extends `:workspace`, so the sandbox
+  refuses writes outside the workspace roots. That covers `~/.gitconfig`, the
+  hook folders and the shell profiles without a rule per file.
+- **Secrets.** The Windows profiles also deny `~/.config/gh` (GitHub CLI
+  token), `~/.gem/credentials` and `~/.cargo/credentials.toml`. On Linux and
+  macOS, `:workspace` already excludes `HOME`.
+- **Deletes.** `requirements.toml` prompts for `rm -rf` and `rm -fr`.

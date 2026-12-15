@@ -58,6 +58,9 @@ glob_scan_max_depth = 4
 "~/.npmrc" = "deny"
 "~/.pypirc" = "deny"
 "~/.terraform.d/credentials.tfrc.json" = "deny"
+"~/.config/gh" = "deny"
+"~/.gem/credentials" = "deny"
+"~/.cargo/credentials.toml" = "deny"
 
 [permissions.security_readonly.filesystem.":workspace_roots"]
 "**/.env" = "deny"
@@ -90,6 +93,9 @@ glob_scan_max_depth = 4
 "~/.npmrc" = "deny"
 "~/.pypirc" = "deny"
 "~/.terraform.d/credentials.tfrc.json" = "deny"
+"~/.config/gh" = "deny"
+"~/.gem/credentials" = "deny"
+"~/.cargo/credentials.toml" = "deny"
 
 [permissions.security_workspace.filesystem.":workspace_roots"]
 "**/.env" = "deny"
@@ -123,6 +129,7 @@ prefix_rules = [
   { pattern = [{ token = "kubectl" }, { token = "create" }, { token = "token" }], decision = "forbidden", justification = "Creates a cluster access credential." },
   { pattern = [{ token = "git" }, { token = "push" }], decision = "prompt", justification = "Publishes remotely and is not locally reversible." },
   { pattern = [{ token = "git" }, { token = "reset" }, { token = "--hard" }], decision = "prompt", justification = "Discards uncommitted changes." },
+  { pattern = [{ token = "rm" }, { any_of = ["-rf", "-fr"] }], decision = "prompt", justification = "Recursive forced delete cannot be undone." },
   { pattern = [{ token = "git" }, { token = "clean" }], decision = "prompt", justification = "Deletes untracked files." },
   { pattern = [{ token = "git" }, { token = "rebase" }], decision = "prompt", justification = "Rewrites local history." },
   { pattern = [{ token = "git" }, { token = "restore" }], decision = "prompt", justification = "Discards uncommitted changes." },

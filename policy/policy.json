@@ -43,7 +43,10 @@
         "~/.netrc",
         "~/.npmrc",
         "~/.pypirc",
-        "~/.terraform.d/credentials.tfrc.json"
+        "~/.terraform.d/credentials.tfrc.json",
+        "~/.config/gh/**",
+        "~/.gem/credentials",
+        "~/.cargo/credentials.toml"
       ]
     },
     "block_runtime_secret_access": {
@@ -80,6 +83,26 @@
         "git config --global core.hooksPath",
         "git commit --no-verify",
         "git commit -n"
+      ]
+    },
+    "protect_agent_controls": {
+      "rationale": "An agent that edits the Git hook settings, the hook files or a shell profile can disarm the local scan or run code in every later session, without any denied command. Destructive deletes need approval.",
+      "edit_paths": [
+        "~/.gitconfig",
+        "~/.config/git/config",
+        "~/.git-hooks/**",
+        "~/.git-template/**",
+        "~/.bashrc",
+        "~/.bash_profile",
+        "~/.profile",
+        "~/.zshrc",
+        "~/.zprofile",
+        "~/Documents/PowerShell/**",
+        "~/Documents/WindowsPowerShell/**"
+      ],
+      "confirm_commands": [
+        "rm -rf",
+        "rm -fr"
       ]
     },
     "confirm_interpreters_and_infra": {
@@ -140,7 +163,11 @@
       "settings": [
         "telemetry.logPrompts=false",
         "privacy.usageStatisticsEnabled=false",
-        "sonarlint.disableTelemetry=true"
+        "sonarlint.disableTelemetry=true",
+        "env.DISABLE_TELEMETRY=1",
+        "env.DISABLE_ERROR_REPORTING=1",
+        "analytics.enabled=false",
+        "feedback.enabled=false"
       ]
     },
     "no_permission_bypass": {
@@ -176,6 +203,10 @@
         "expressable": true,
         "mechanism": "permissions.deny Bash()"
       },
+      "protect_agent_controls": {
+        "expressable": true,
+        "mechanism": "permissions.deny Edit() for the Git hook settings, hook folders and shell profiles; permissions.ask Bash(rm -rf:*) and Bash(rm -fr:*). Edit() covers the file tools only, not a shell redirect."
+      },
       "confirm_interpreters_and_infra": {
         "expressable": true,
         "mechanism": "permissions.ask"
@@ -194,12 +225,11 @@
       },
       "mcp_governance": {
         "expressable": true,
-        "mechanism": "~/.claude.json in user scope delivers the baseline; without managed-mcp.json, the developer can add MCPs"
+        "mechanism": "~/.claude.json in user scope delivers the baseline; without managed-mcp.json, the developer can add MCPs. enableAllProjectMcpServers=false keeps each server of a project .mcp.json behind its own approval"
       },
       "no_prompt_telemetry": {
-        "expressable": false,
-        "gap": "No telemetry setting is available within this package scope.",
-      "mitigation": "Covered by account policy outside the settings file."
+        "expressable": true,
+        "mechanism": "env DISABLE_TELEMETRY=1 and DISABLE_ERROR_REPORTING=1 in managed settings, which win over user settings; the user-scope fallback adds them only when the file has no env block"
       },
       "no_permission_bypass": {
         "expressable": true,
@@ -228,6 +258,10 @@
         "expressable": true,
         "mechanism": "requirements.toml command execution rules"
       },
+      "protect_agent_controls": {
+        "expressable": true,
+        "mechanism": "security_workspace extends :workspace, so the sandbox refuses writes outside the workspace roots, which holds the Git settings, hook folders and shell profiles; requirements.toml prompts for rm -rf and rm -fr"
+      },
       "confirm_interpreters_and_infra": {
         "expressable": true,
         "mechanism": "approval_policy=on-request"
@@ -251,8 +285,8 @@
       },
       "no_prompt_telemetry": {
         "expressable": false,
-        "gap": "No documented local setting exists.",
-        "mitigation": "ChatGPT Enterprise workspace policy."
+        "gap": "analytics.enabled=false and feedback.enabled=false are written to managed_config.toml on Linux and macOS as defaults that a user can change. Windows clients ignore managed_config.toml, and AgentShield never writes config.toml.",
+        "mitigation": "On Windows the developer sets both keys in ~/.codex/config.toml; ChatGPT Enterprise workspace policy applies on every platform."
       },
       "no_permission_bypass": {
         "expressable": true,
@@ -281,6 +315,10 @@
         "expressable": true,
         "mechanism": "permissions.deny command() + write_file(.git/)"
       },
+      "protect_agent_controls": {
+        "expressable": true,
+        "mechanism": "permissions.deny write_file() for the Git settings, hook folders and shell profiles, on top of allowNonWorkspaceAccess=false; permissions.ask command(rm -rf) and command(rm -fr)"
+      },
       "confirm_interpreters_and_infra": {
         "expressable": true,
         "mechanism": "permissions.ask command()"
@@ -303,8 +341,8 @@
       },
       "no_prompt_telemetry": {
         "expressable": false,
-        "gap": "No documented setting exists.",
-        "mitigation": "Inherits VS Code configuration where applicable."
+        "gap": "The CLI stores Enable Telemetry with the account, not in settings.json, and documents no admin setting.",
+        "mitigation": "The developer turns off Enable Telemetry in /config under Account; the app has its own toggle."
       },
       "no_permission_bypass": {
         "expressable": false,

@@ -110,6 +110,20 @@ terminal sandbox under `toolPermission: proceed-in-sandbox`; with
 Linux and macOS keep prefix rules; how the CLI checks a chained line in POSIX
 shells is untested here.
 
+### Control files, secrets and telemetry
+
+`deny` holds `write_file()` for `~/.gitconfig`, `~/.config/git/config`,
+`~/.git-hooks`, `~/.git-template`, the shell profiles and the PowerShell
+profile folders. It also holds `read_file()` for `~/.config/gh`,
+`~/.gem/credentials` and `~/.cargo/credentials.toml`.
+`allowNonWorkspaceAccess: false` already keeps those paths out of reach;
+these rules state the intent if a developer turns that setting on. `rm -rf`
+and `rm -fr` are in `ask`.
+
+The CLI stores Enable Telemetry with the account, not in `settings.json`, and
+documents no admin setting, so the package cannot turn it off. Turn it off in
+`/config` under Account. The app has its own toggle.
+
 ### There is no managed layer
 
 This is the important difference. Antigravity documents **no admin or
