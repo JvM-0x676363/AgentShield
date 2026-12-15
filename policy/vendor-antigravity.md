@@ -77,6 +77,10 @@ there before this was found. The manifest field `home_path_rules_by_os` makes
 both engines write the `deny` rules with the target user's folder, as
 `read_file(C:/Users/<user>/.ssh)`; `deploy` writes each profile's own path.
 Linux and macOS keep `~`; whether the CLI expands it there is untested.
+After reinstalling with that field, CLI 1.5.30 refused a write to
+`C:\Users\<user>\.zprofile` (a file rule) and to a new file inside
+`C:\Users\<user>\.git-hooks` (a folder rule), each with "Matches
+user-configured deny rule".
 
 ### Windows needs full-line rules
 
