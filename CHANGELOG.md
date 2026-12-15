@@ -4,7 +4,10 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
-Upgrade note: re-run the installer or deploy. On Windows, set
+## 1.3.6 - 2026-12-15
+
+Upgrade note: re-run the installer or deploy, first on Windows hosts with the
+Antigravity CLI, where the credential rules did not apply. On Windows, set
 `analytics.enabled = false` and `feedback.enabled = false` in
 `~/.codex/config.toml` by hand, and turn off Enable Telemetry in the
 Antigravity CLI under `/config`, Account.
