@@ -59,7 +59,7 @@ file outside the workspace, with no prompt. For those tools, the deny rules
 are the only control here. This remains an audit-only layer because the user
 can edit its configuration.
 
-### Windows needs absolute paths in file rules
+### File rules need absolute paths
 
 Observed with CLI 1.5.30 on Windows on 15 December 2026, with dummy files in
 the user folder and one deny rule per file:
@@ -76,7 +76,12 @@ The CLI does not expand `~` in these rules on Windows, so every
 there before this was found. The manifest field `home_path_rules_by_os` makes
 both engines write the `deny` rules with the target user's folder, as
 `read_file(C:/Users/<user>/.ssh)`; `deploy` writes each profile's own path.
-Linux and macOS keep `~`; whether the CLI expands it there is untested.
+On Debian 13 WSL2 with CLI 1.6.0 (17 December 2026) the same probe gave the
+same result: `read_file(~/x)` and `write_file(~/x)` let the file be read and
+written, `/home/<user>/x` refused both, and a file with no rule outside the
+workspace was read and written without a prompt. So Linux and macOS also get
+the absolute path, such as `read_file(/home/<user>/.ssh)`; macOS shares the
+CLI but is not tested.
 After reinstalling with that field, CLI 1.5.30 refused a write to
 `C:\Users\<user>\.zprofile` (a file rule) and to a new file inside
 `C:\Users\<user>\.git-hooks` (a folder rule), each with "Matches
