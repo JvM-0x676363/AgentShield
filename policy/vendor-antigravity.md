@@ -81,7 +81,9 @@ same result: `read_file(~/x)` and `write_file(~/x)` let the file be read and
 written, `/home/<user>/x` refused both, and a file with no rule outside the
 workspace was read and written without a prompt. So Linux and macOS also get
 the absolute path, such as `read_file(/home/<user>/.ssh)`; macOS shares the
-CLI but is not tested.
+CLI but is not tested. After reinstalling, CLI 1.6.0 refused a write to
+`/home/<user>/.zprofile` and to a new file inside `/home/<user>/.git-hooks`,
+each with "Matches user-configured deny rule".
 After reinstalling with that field, CLI 1.5.30 refused a write to
 `C:\Users\<user>\.zprofile` (a file rule) and to a new file inside
 `C:\Users\<user>\.git-hooks` (a folder rule), each with "Matches
