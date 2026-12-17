@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+Upgrade note: re-run the installer or deploy on Linux and macOS hosts with
+the Antigravity CLI.
+
+- **Fixed: on Linux, the Antigravity file rules for the user folder also
+  protected nothing.** v1.3.6 wrote them with the absolute path on Windows
+  only. On Debian 13 with CLI 1.6.0, `read_file(~/x)` and `write_file(~/x)`
+  let a dummy file be read and written, while `/home/<user>/x` refused both.
+  `home_path_rules_by_os` now covers Linux and macOS as well. macOS shares the
+  CLI code but is not tested.
+
 ## 1.3.6 - 2026-12-15
 
 Upgrade note: re-run the installer or deploy, first on Windows hosts with the

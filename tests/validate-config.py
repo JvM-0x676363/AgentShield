@@ -2225,25 +2225,26 @@ check(re.search(r"spec = apply_command_regex_by_os\(spec, os_key\)\n(?:.*\n){0,4
 from apply_targets import apply_home_path_rules_by_os as _apply_home  # noqa: E402
 for _f in [f for f in manifests.get("antigravity", {}).get("files", [])
            if isinstance(f.get("payload"), dict) and "permissions" in f["payload"]][:1]:
-    check(_f.get("home_path_rules_by_os") == {"windows": ["permissions.deny"]},
-          "antigravity: Windows writes home path rules with the absolute HOME",
+    check(_f.get("home_path_rules_by_os") == {k: ["permissions.deny"] for k in ("windows", "linux", "darwin")},
+          "antigravity: every OS writes home path rules with the absolute HOME",
           _f.get("home_path_rules_by_os"))
     _tilde_src = [r for r in _f["payload"]["permissions"].get("deny", [])
                   if r.startswith(("read_file(~/", "write_file(~/"))]
-    for _perfil in ("strict", "balanced", "developer"):
-        try:
-            _wd = _apply_home(_apply_regex(_apply_patch(_f, _perfil), "windows"),
-                              "windows", "C:\\Users\\probe")["payload"]["permissions"]["deny"]
-        except Exception as _exc:  # TargetError or a malformed manifest
-            check(False, "  antigravity %s: Windows home path render" % _perfil, str(_exc))
-            continue
-        _left = [r for k in ("deny", "ask", "allow") for r in
-                 (_wd if k == "deny" else []) if "(~/" in r]
-        _expected = [r.replace("(~/", "(C:/Users/probe/", 1) for r in _tilde_src]
-        _absent = [r for r in _expected if r not in _wd]
-        check(_tilde_src and not _left and not _absent,
-              "  antigravity %s: each Windows read_file/write_file home rule is absolute" % _perfil,
-              (_left + _absent)[:4] or len(_tilde_src))
+    for _os, _home, _base in (("windows", "C:\\Users\\probe", "C:/Users/probe"),
+                              ("linux", "/home/probe", "/home/probe")):
+        for _perfil in ("strict", "balanced", "developer"):
+            try:
+                _wd = _apply_home(_apply_regex(_apply_patch(_f, _perfil), _os),
+                                  _os, _home)["payload"]["permissions"]["deny"]
+            except Exception as _exc:  # TargetError or a malformed manifest
+                check(False, "  antigravity %s: %s home path render" % (_perfil, _os), str(_exc))
+                continue
+            _left = [r for r in _wd if "(~/" in r]
+            _expected = [r.replace("(~/", "(%s/" % _base, 1) for r in _tilde_src]
+            _absent = [r for r in _expected if r not in _wd]
+            check(_tilde_src and not _left and not _absent,
+                  "  antigravity %s: each %s read_file/write_file home rule is absolute" % (_perfil, _os),
+                  (_left + _absent)[:4] or len(_tilde_src))
 
 _ag_lists = ["permissions.deny", "permissions.ask", "permissions.allow"]
 _com_regex = []
