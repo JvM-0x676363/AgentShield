@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.7 - 2026-12-17
+
 Upgrade note: re-run the installer or deploy on Linux and macOS hosts with
 the Antigravity CLI.
 
