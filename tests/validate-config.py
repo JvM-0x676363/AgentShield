@@ -2445,7 +2445,8 @@ if check(os.path.isfile(os.path.join(ROOT, PARITY)), "exists: %s" % PARITY):
         linha = [l for l in r.stdout.split("\n") if "PARITY-JSON: DONE" in l]
         check(r.returncode == 0 and bool(linha),
               "  byte-for-byte parity confirmed",
-              detail=(linha[0].strip() if linha else "no result line"))
+              detail=(linha[0].strip() if linha
+                      else "no result line: %s" % " ".join((r.stdout + r.stderr).split())[-600:]))
     else:
         check(False, "  byte-for-byte parity NOT verified",
               "powershell absent", warn_only=True)
@@ -3053,11 +3054,23 @@ if check(os.path.isfile(os.path.join(ROOT, UNIX_DETECTOR)), "exists: %s" % UNIX_
 GITHUB_WORKFLOW = ".github/workflows/validate.yml"
 if check(os.path.isfile(os.path.join(ROOT, GITHUB_WORKFLOW)), "exists: %s" % GITHUB_WORKFLOW):
     _workflow = read(GITHUB_WORKFLOW)
-    for _term in ("pull_request:", "push:", "contents: read", "persist-credentials: false",
+    for _term in ("pull_request:", "schedule:", "contents: read", "persist-credentials: false",
                   "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-                  "python tests\\validate-config.py", "python tests\\parity-behavior.py",
-                  "bash -n scripts/unix/deploy.sh", "bash -n scripts/unix/agent-shield-scan.sh"):
+                  "run: python tests\\validate-config.py", "run: python3 tests/validate-config.py",
+                  "run: git diff --check HEAD^1 HEAD", 'bash -n "$file"'):
         check(_term in _workflow, "  GitHub validation workflow contains %s" % _term)
+    # Branch protection requires these two job names.
+    for _job in ("Windows validation", "Unix shell validation"):
+        check(re.search(r"^\s+(?:- )?name: %s$" % re.escape(_job), _workflow, re.M),
+              "  GitHub validation workflow keeps the required check '%s'" % _job)
+    # A pwsh step reports only the exit code of its last command. Three
+    # commands in one step hid a failing validator behind 'git diff --check'.
+    _steps = re.split(r"^\s+- name: ", _workflow, flags=re.M)[1:]
+    _multi = [s.splitlines()[0] for s in _steps
+              if re.search(r"^\s+run: [|>]", s, re.M) and not re.search(r"^\s+shell: bash$", s, re.M)]
+    check(not _multi, "  GitHub validation workflow has no multi-command PowerShell step", _multi or "")
+    _soft = re.findall(r"continue-on-error|\|\| true|; true", _workflow)
+    check(not _soft, "  GitHub validation workflow ignores no failure", _soft or "")
 check(os.path.isfile(os.path.join(ROOT, ".github", "dependabot.yml")),
       "exists: .github/dependabot.yml")
 check(os.path.isfile(os.path.join(ROOT, ".github", "CODEOWNERS")),
@@ -3202,7 +3215,9 @@ for _suite in ("mcp-template-entrypoints.py", "mcp-template-selection.py"):
         continue
     _run = subprocess.run([sys.executable, os.path.join(ROOT, "tests", _suite)],
                           capture_output=True, text=True)
-    check(_run.returncode == 0, "  " + _suite, "exit=%s" % _run.returncode)
+    check(_run.returncode == 0, "  " + _suite,
+          "exit=%s" % _run.returncode if _run.returncode == 0
+          else "exit=%s: %s" % (_run.returncode, " ".join((_run.stdout + _run.stderr).split())[-600:]))
 
 section("12b. Documentation coverage")
 # =============================================================================

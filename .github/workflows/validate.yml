@@ -1,10 +1,13 @@
 name: Validate repository
 
+# main accepts only up-to-date pull requests, so a merge puts on main the same
+# tree that the pull request tested. The weekly run catches runner changes.
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,6 +16,8 @@ concurrency:
   group: validate-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# One command per PowerShell step: a pwsh step reports only the exit code of
+# its last command, so an earlier failure in the same step would pass.
 jobs:
   windows:
     name: Windows validation
@@ -23,23 +28,54 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 1
+          fetch-depth: 2
+      - name: Check whitespace against the base
+        shell: pwsh
+        run: git diff --check HEAD^1 HEAD
       - name: Validate configuration and parity
         shell: pwsh
-        run: |
-          python tests\validate-config.py
-          python tests\parity-behavior.py
-          git diff --check
+        run: python tests\validate-config.py
       - name: Build release artifacts
         shell: pwsh
-        run: |
-          powershell -ExecutionPolicy Bypass -File .\scripts\windows\build-package.ps1 `
-            -OutDir .\dist -Force -IncludeShell -IncludeFalconTemplates -IncludeGpo
+        run: powershell -ExecutionPolicy Bypass -File .\scripts\windows\build-package.ps1 -OutDir .\dist -Force -IncludeShell -IncludeFalconTemplates -IncludeGpo
+
+  windows-behavior:
+    name: Windows behavior tests
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Test the hook prototypes
+        shell: pwsh
+        run: node --test tests/hooks/secret-write-guard.test.cjs tests/hooks/managed-hook-config.test.cjs tests/hooks/runtime-preflight.test.cjs tests/hooks/runtime-environment.test.cjs tests/hooks/native-guard.test.cjs
+      - name: Test the Windows runtime preflight
+        shell: pwsh
+        run: powershell -NoProfile -File tests/hooks/runtime-preflight-windows.test.ps1
+      - name: Test the managed detector
+        shell: pwsh
+        run: powershell -NoProfile -File tests/detector-codex-requirements.ps1
+      - name: Test rollback receipts
+        shell: pwsh
+        run: powershell -NoProfile -File tests/rollback-windows.ps1
 
   unix:
-    name: Unix shell validation
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Unix shell validation
+            os: ubuntu-latest
+          - name: macOS validation
+            os: macos-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,10 +85,27 @@ jobs:
       - name: Validate shell syntax
         shell: bash
         run: |
-          bash -n scripts/unix/install.sh
-          bash -n scripts/unix/deploy.sh
-          bash -n scripts/unix/agent-shield-scan.sh
-          bash -n scripts/unix/Test-AgentShieldManaged.sh
-          bash -n integrations/falcon-rtr/rtr-scripts/AgentShield-Apply-Unix.sh
-          bash -n integrations/falcon-rtr/rtr-scripts/AgentShield-Cleanup-Unix.sh
-          git diff --check
+          count=0
+          while IFS= read -r file; do
+            bash -n "$file"
+            count=$((count + 1))
+          done < <(git grep -lE '^#!.*(bash|/sh|env sh)$' -- '*.sh' hooks/pre-commit)
+          echo "checked $count shell files"
+          test "$count" -ge 17
+      - name: Validate configuration and parity
+        shell: bash
+        run: python3 tests/validate-config.py
+      - name: Test rollback receipts
+        shell: bash
+        run: python3 tests/rollback-created-file.py
+      - name: Dry-run the installer
+        shell: bash
+        run: bash scripts/unix/install.sh --dry-run --skip-tools --skip-vscode
+      - name: Dry-run the fleet deployment
+        shell: bash
+        run: sudo bash scripts/unix/deploy.sh --dry-run --force --skip-tools --skip-vscode
+      - name: Test the native hook prototype
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: hooks/claude/native
+        run: go test ./...

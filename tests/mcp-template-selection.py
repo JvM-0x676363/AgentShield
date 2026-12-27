@@ -1,6 +1,7 @@
 """Exercise MCP opt-in selection against real manifests and synthetic user files."""
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -50,7 +51,9 @@ def run_case(repo, fixture, home, engine, platform, selection, ps):
     if selection is not None:
         command += [option, selection]
     def invoke(args):
-        subprocess.run(args, capture_output=True, check=True, timeout=60)
+        result = subprocess.run(args, capture_output=True, text=True, timeout=60)
+        assert result.returncode == 0, (engine, platform, selection, result.returncode,
+                                        (result.stdout + result.stderr)[-800:])
 
     def snapshot():
         return {p.relative_to(home): p.read_bytes() if p.is_file() else None
@@ -88,8 +91,10 @@ if __name__ == "__main__":
         root = Path(directory)
         fixture = root / "fixture"
         prepare(repo, fixture)
+        # The Windows layout needs a Windows host; the CI Windows job covers it.
+        platforms = ("windows", "linux") if os.name == "nt" else ("linux",)
         for engine in ("python", "powershell"):
-            for platform in ("windows", "linux"):
+            for platform in platforms:
                 for selection in (None, "all", ", ,", "all,template-code-quality"):
                     home = root / engine / platform / (selection or "omitted")
                     run_case(repo, fixture, home, engine, platform, selection, ps)

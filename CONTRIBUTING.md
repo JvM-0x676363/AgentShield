@@ -32,11 +32,20 @@ limitations instead of silently degrading a control.
 Describe the problem, the intended behavior, the affected operating systems
 and agents, and validation evidence. Keep public documentation in English;
 
-GitHub runs `Validate repository` for pull requests and pushes to `main`. Its
-`Windows validation` job validates configuration, behavioral parity, whitespace,
-and release packaging. Its `Unix shell validation` job checks the shipped Unix
-and Falcon RTR shell scripts. These jobs use read-only repository permissions
-and do not deploy to endpoints.
+GitHub runs `Validate repository` for each pull request to `main`, once a week,
+and on demand. It does not run again after a merge, because `main` accepts only
+up-to-date pull requests, so the merge puts the tested tree on `main`.
+
+| Job | What it checks |
+|---|---|
+| `Windows validation` (required) | Whitespace against the base, configuration, parity between the engines, release packaging |
+| `Windows behavior tests` | Hook prototypes, the managed detector, rollback receipts |
+| `Unix shell validation` (required) | Shell syntax, configuration, rollback receipts, installer and deployer dry-runs, the native hook prototype |
+| `macOS validation` | The same as on Linux, except the native hook prototype |
+
+These jobs use read-only repository permissions and do not deploy to endpoints.
+Keep one command in each PowerShell step: the step reports only the exit code
+of its last command.
 
 ## Merge policy
 

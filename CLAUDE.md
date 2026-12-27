@@ -72,9 +72,12 @@ Build the release (this is what CI does):
 powershell -ExecutionPolicy Bypass -File .\scripts\windows\build-package.ps1 -OutDir .\dist -Force -IncludeShell -IncludeFalconTemplates -IncludeGpo
 ```
 
-CI (`.github/workflows/validate.yml`) runs the validator, behavioral parity,
-`git diff --check`, and the package build on Windows. On Ubuntu it runs only
-`bash -n` over the shipped shell scripts. `main` requires linear history.
+CI (`.github/workflows/validate.yml`) runs on pull requests, weekly, and on
+demand, not after a merge. Windows runs the validator (which includes behavioral
+and JSON parity), a whitespace check, the package build, and the hook, detector,
+and rollback tests. Ubuntu and macOS run `bash -n`, the validator, the rollback
+test, and dry-runs of `install.sh` and `deploy.sh`. Keep one command in each
+`pwsh` step: only the last exit code counts. `main` requires linear history.
 
 ## Architecture
 
