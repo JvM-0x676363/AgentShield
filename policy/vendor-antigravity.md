@@ -122,8 +122,10 @@ host, a write to the user folder was refused, and the commit failed on
 
 The `deny` and `ask` rules on Windows therefore use an any-position form
 (manifest field `command_regex_any_position`):
-`command(regex:(.*[;&|({])?\s*x([\s;&|)}].*)?)`, plus `(\.exe)?` after a
-single-word command, so `curl.exe` and `$(curl ...)` match too.
+`command(regex:(.*[;&|({])?\s*(?i:prog(\.exe)?) args([\s;&|)}].*)?)`, so
+`curl.exe`, `$(curl ...)`, `CURL` and `git.exe push` match too. Only the
+program name ignores case, as Windows does. The arguments keep it, because
+`git branch -D` and `git branch -d` are different commands.
 Different rule texts keep `deny > ask > allow`, so these rules win over any
 `allow` rule that matches the same line. The `allow` rules keep the
 start-only form, which does not match a chained line. Verified with CLI 1.5.30
@@ -135,12 +137,18 @@ chained line into separate calls, each call meets its own rule; only a
 single call tests the chained form.
 
 This is friction, not containment. A rule still misses a command built at run
-time (`iex`), passed to another interpreter (`cmd /c curl`), written in
-another case (`CURL`), or placed on a new line. The containment is the
+time (`iex`), passed to another interpreter (`cmd /c curl`), called by its
+full path, or placed on a new line. The containment is the
 terminal sandbox under `toolPermission: proceed-in-sandbox`; with
 `always-proceed`, a chained command would run outside it without a prompt.
-Linux and macOS keep prefix rules; how the CLI checks a chained line in POSIX
-shells is untested here.
+
+Linux and macOS keep prefix rules, and there the CLI checks each part of a
+chained line. On Debian 13 WSL2 with CLI 1.6.0 (27 December 2026), in print
+mode and as one call, `git status; curl --version` and
+`git status && curl --version` were refused by the deny rule.
+`git status; rm -rf d` and `git status && rm -rf d` needed approval, and the
+folder stayed. The control `git status; rm -r d`, which no rule names, ran.
+macOS is not tested.
 
 ### Control files, secrets and telemetry
 

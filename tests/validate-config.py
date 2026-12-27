@@ -2292,9 +2292,9 @@ for _f in _ag_perm[:1]:
                     and not r.startswith("command(regex:")]
         check(not _prefixo, "  antigravity %s: no prefix command rule on Windows" % _perfil,
               ", ".join(_prefixo[:5]))
-        check("command(regex:(.*[;&|({])?\\s*curl(\\.exe)?([\\s;&|)}].*)?)" in _win.get("deny", []),
+        check("command(regex:(.*[;&|({])?\\s*(?i:curl(\\.exe)?)([\\s;&|)}].*)?)" in _win.get("deny", []),
               "  antigravity %s: Windows deny holds the any-position curl rule" % _perfil)
-        check("command(regex:(.*[;&|({])?\\s*git config --global core\\.hooksPath([\\s;&|)}].*)?)"
+        check("command(regex:(.*[;&|({])?\\s*(?i:git(\\.exe)?) config --global core\\.hooksPath([\\s;&|)}].*)?)"
               in _win.get("deny", []),
               "  antigravity %s: Windows rewrite escapes regex characters" % _perfil)
         # CLI 1.5.30 ran "git status; curl --version": a start-only deny rule
@@ -2309,10 +2309,16 @@ for _f in _ag_perm[:1]:
                     continue
                 _cmd = _src[len("command("):-1]
                 _rx = re.compile(_dst[len("command(regex:"):-1])
-                for _line in (_cmd + " x", "git status; " + _cmd + " x"):
+                _prog, _sp, _args = _cmd.partition(" ")
+                for _line in (_cmd + " x", "git status; " + _cmd + " x",
+                              _prog.upper() + _sp + _args + " x",
+                              _prog + ".exe" + _sp + _args + " x"):
                     if not _rx.fullmatch(_line):
                         _misses.append("%s: %s" % (_k, _line))
-        check(not _misses, "  antigravity %s: Windows deny and ask catch chained commands" % _perfil,
+                # Arguments keep their case: git branch -D is not git branch -d.
+                if _args.swapcase() != _args and _rx.fullmatch(_prog + " " + _args.swapcase() + " x"):
+                    _misses.append("%s: argument case ignored in %s" % (_k, _cmd))
+        check(not _misses, "  antigravity %s: Windows deny and ask catch chained, uppercase and .exe commands" % _perfil,
               "; ".join(_misses[:4]))
         _allow_any = [r for r in _win.get("allow", []) if r.startswith("command(regex:(.*")]
         check(not _allow_any, "  antigravity %s: Windows allow keeps start-only rules" % _perfil,

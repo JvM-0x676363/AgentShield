@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+Upgrade note: re-run the installer or deploy on Windows hosts with the
+Antigravity CLI.
+
+- **Fixed: on Windows, another letter case or `.exe` passed the Antigravity
+  deny and ask rules.** Windows runs `CURL` and `git.exe`, but the rules
+  matched only lowercase names, and `.exe` only on single-word commands, so
+  `CURL ...` and `git.exe push --force` matched no rule. The program name now
+  matches in any case and with `.exe`. Arguments keep their case, so
+  `git branch -D` still differs from `git branch -d`.
+- Documentation: on Linux, the Antigravity CLI 1.6.0 checks each part of a
+  chained line, so prefix rules hold there. In Claude Code auto mode,
+  `rm -rf` waits for approval, as the ask rule intends.
+
 ## 1.3.7 - 2026-12-17
 
 Upgrade note: re-run the installer or deploy on Linux and macOS hosts with

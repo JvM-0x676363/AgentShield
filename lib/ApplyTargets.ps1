@@ -408,9 +408,15 @@ function Convert-CommandLineRegex {
         [void]$sb.Append($c)
     }
     if (-not $AnyPosition) { return "command(regex:" + $sb.ToString() + "( .*)?)" }
-    $exe = '(\.exe)?'
-    if ($inner.Contains(" ")) { $exe = "" }
-    return "command(regex:" + '(.*[;&|({])?\s*' + $sb.ToString() + $exe + '([\s;&|)}].*)?' + ")"
+    # The program name matches in any case and with .exe; arguments keep case.
+    $program = $sb.ToString()
+    $arguments = ""
+    $space = $program.IndexOf(" ")
+    if ($space -ge 0) {
+        $arguments = $program.Substring($space)
+        $program = $program.Substring(0, $space)
+    }
+    return "command(regex:" + '(.*[;&|({])?\s*(?i:' + $program + '(\.exe)?)' + $arguments + '([\s;&|)}].*)?' + ")"
 }
 
 # Counterpart of apply_command_regex_by_os: runs after the profile patch, on a
