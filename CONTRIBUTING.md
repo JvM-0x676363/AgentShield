@@ -38,9 +38,9 @@ up-to-date pull requests, so the merge puts the tested tree on `main`.
 
 | Job | What it checks |
 |---|---|
-| `Windows validation` (required) | Whitespace against the base, configuration, parity between the engines, release packaging |
+| `Windows validation` (required) | Whitespace against the base, configuration, parity between the engines, release packaging, installer dry-run from the ZIP |
 | `Windows behavior tests` | Hook prototypes, the managed detector, rollback receipts |
-| `Unix shell validation` (required) | Shell syntax, configuration, rollback receipts, installer and deployer dry-runs, the native hook prototype |
+| `Unix shell validation` (required) | Shell syntax, configuration, rollback receipts, installer and deployer dry-runs, packaging and a dry-run from the ZIP, the native hook prototype |
 | `macOS validation` (weekly and on demand only) | The same as on Linux, except the native hook prototype |
 
 These jobs use read-only repository permissions and do not deploy to endpoints.

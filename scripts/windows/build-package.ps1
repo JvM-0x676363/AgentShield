@@ -240,6 +240,25 @@ Sec "Packaging"
 
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 
+# Compress-Archive in Windows PowerShell 5.1 writes "lib\file" as the entry
+# name. Linux and macOS then create one file with that name and no lib folder,
+# so the installer stops. Entry names are written here with "/", as ZIP requires.
+function Write-PackageZip {
+    param([string]$Staging, [string[]]$Names, [string]$Destination)
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $archive = [System.IO.Compression.ZipFile]::Open($Destination, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($name in ($Names | Sort-Object -Unique)) {
+            $entry = $name.Replace("\", "/")
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $archive, (Join-Path $Staging $name), $entry, [System.IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally {
+        $archive.Dispose()
+    }
+}
+
 function New-AgentShieldArchive {
     param([string[]]$PackageFiles, [string]$ArchiveName, [string]$DeploymentHash)
 
@@ -282,7 +301,7 @@ function New-AgentShieldArchive {
             throw "Already exists: $zip  (use -Force to overwrite)"
         }
         if (Test-Path $zip) { Remove-Item $zip -Force }
-        Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $zip -CompressionLevel Optimal
+        Write-PackageZip -Staging $staging -Names (@($PackageFiles | ForEach-Object { Get-PackageRelativePath $_ }) + "MANIFEST.txt") -Destination $zip
 
         return [pscustomobject]@{
             Path = $zip
