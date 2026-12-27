@@ -125,7 +125,11 @@ The `deny` and `ask` rules on Windows therefore use an any-position form
 `command(regex:(.*[;&|({])?\s*(?i:prog(\.exe)?) args([\s;&|)}].*)?)`, so
 `curl.exe`, `$(curl ...)`, `CURL` and `git.exe push` match too. Only the
 program name ignores case, as Windows does. The arguments keep it, because
-`git branch -D` and `git branch -d` are different commands.
+`git branch -D` and `git branch -d` are different commands. Checked on
+Windows with CLI 1.6.4 on 27 December 2026: `CURL --version`,
+`git status; Curl.EXE --version` and `GIT.exe push --force` (no remote) ran
+without a prompt with the v1.3.7 rules, and the deny rules refused all three
+after the reinstall.
 Different rule texts keep `deny > ask > allow`, so these rules win over any
 `allow` rule that matches the same line. The `allow` rules keep the
 start-only form, which does not match a chained line. Verified with CLI 1.5.30
