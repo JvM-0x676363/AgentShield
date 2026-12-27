@@ -34,7 +34,9 @@ def git_config(*arguments, **kwargs):
 @unittest.skipIf(os.name == "nt", "Unix receipt permissions required")
 class CreatedFileReceiptTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        # The macOS temp folder is behind a symlink, which the receipt code
+        # refuses on purpose, so start from the resolved path.
+        self.temp = tempfile.TemporaryDirectory(dir=os.path.realpath(tempfile.gettempdir()))
         self.addCleanup(self.temp.cleanup)
         base = pathlib.Path(self.temp.name)
         self.receipts = base / "receipts"
