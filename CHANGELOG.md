@@ -9,6 +9,9 @@ All notable changes to this project are documented here.
   `rm -rf` through the `fastsh` server ran without a prompt. The new rules cover
   the Claude Desktop terminal and `fastsh`, and need Claude Code 2.1.352 or
   later. Each `run_batch` call of `fastsh` with `jobs` now asks.
+- **Security: Antigravity now asks before another shell runs a command.** On
+  Debian, `sh -c 'rm -rf dir'` deleted a project folder without a prompt. The new
+  rules name `powershell`, `pwsh`, `cmd`, `bash -c`, `bash -lc`, and `sh -c`.
 
 ## 1.3.10 - 2026-12-27
 

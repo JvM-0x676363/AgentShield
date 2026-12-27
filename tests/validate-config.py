@@ -911,6 +911,10 @@ _missing = ["write_file(%s)" % _antigravity_path(p) for p in _control_paths
             if "write_file(%s)" % _antigravity_path(p) not in _pp.get("deny", [])]
 check(not _missing, "  antigravity: denies write_file of the Git hook settings and shell profiles",
       _missing[:6] or "")
+_missing = [r for r in ("command(%s)" % c for c in
+                        intents["confirm_interpreters_and_infra"]["antigravity_nested_shells"])
+            if r not in _pp.get("ask", [])]
+check(not _missing, "  antigravity: asks before another shell runs a command", _missing or "")
 _missing = ["command(%s)" % c for c in _confirm_cmds if "command(%s)" % c not in _pp.get("ask", [])]
 check(not _missing, "  antigravity: asks before a recursive forced delete", _missing or "")
 

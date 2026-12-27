@@ -127,6 +127,14 @@
         "CMD*",
         "bash -*c *",
         "sh -*c *"
+      ],
+      "antigravity_nested_shells": [
+        "powershell",
+        "pwsh",
+        "cmd",
+        "bash -c",
+        "bash -lc",
+        "sh -c"
       ]
     },
     "confirm_mcp_shell_commands": {
