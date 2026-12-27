@@ -203,9 +203,10 @@ REGEX_SPECIALS = "\\.^$|?*+()[]{}"
 
 # Any-position form for deny and ask on Windows: the command may follow a
 # statement separator, a call operator, "(" or "{", and may end the line or be
-# followed by whitespace, a separator, ")" or "}". A single-word command also
-# matches with ".exe". With the start-only form, "git status; curl x" matched
-# only the allow rule for git status, and the denied curl ran.
+# followed by whitespace, a separator, ")" or "}". The first word, the program
+# name, matches in any case and with ".exe": Windows runs CURL and git.exe too.
+# The arguments keep their case, so "git branch -D" does not match "-d". With
+# the start-only form, "git status; curl x" matched no rule, and curl ran.
 ANY_POSITION_HEAD = r"(.*[;&|({])?\s*"
 ANY_POSITION_TAIL = r"([\s;&|)}].*)?"
 
@@ -226,8 +227,9 @@ def command_line_regex(rule, any_position=False):
     escaped = "".join("\\" + c if c in REGEX_SPECIALS else c for c in inner)
     if not any_position:
         return "command(regex:" + escaped + "( .*)?)"
-    exe = "" if " " in inner else r"(\.exe)?"
-    return "command(regex:" + ANY_POSITION_HEAD + escaped + exe + ANY_POSITION_TAIL + ")"
+    program, space, arguments = escaped.partition(" ")
+    return ("command(regex:" + ANY_POSITION_HEAD + "(?i:" + program + r"(\.exe)?)"
+            + space + arguments + ANY_POSITION_TAIL + ")")
 
 
 HOME_PATH_TOOLS = ("read_file", "write_file")

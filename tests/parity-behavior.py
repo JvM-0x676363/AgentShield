@@ -492,19 +492,19 @@ _AP_HEAD = "(.*[;&|({])?\\s*"
 _AP_TAIL = "([\\s;&|)}].*)?"
 REGEX_AP_ESPERADO = {
     "balanced": {
-        "deny": ["command(regex:" + _AP_HEAD + "curl(\\.exe)?" + _AP_TAIL + ")",
-                 "command(regex:" + _AP_HEAD + "git config --global core\\.hooksPath" + _AP_TAIL + ")",
+        "deny": ["command(regex:" + _AP_HEAD + "(?i:curl(\\.exe)?)" + _AP_TAIL + ")",
+                 "command(regex:" + _AP_HEAD + "(?i:git(\\.exe)?) config --global core\\.hooksPath" + _AP_TAIL + ")",
                  "read_file(.env)", "command(regex:wget( .*)?)"],
         "ask": ["command(*)",
-                "command(regex:" + _AP_HEAD + "a\\+b \\[x\\]\\{1\\}\\|\\^\\$\\?\\\\y" + _AP_TAIL + ")"],
+                "command(regex:" + _AP_HEAD + "(?i:a\\+b(\\.exe)?) \\[x\\]\\{1\\}\\|\\^\\$\\?\\\\y" + _AP_TAIL + ")"],
         "allow": ["command(regex:npm run( .*)?)", "command(regex:git status( .*)?)"]},
     "strict": {
-        "deny": ["command(regex:" + _AP_HEAD + "curl(\\.exe)?" + _AP_TAIL + ")",
-                 "command(regex:" + _AP_HEAD + "git config --global core\\.hooksPath" + _AP_TAIL + ")",
+        "deny": ["command(regex:" + _AP_HEAD + "(?i:curl(\\.exe)?)" + _AP_TAIL + ")",
+                 "command(regex:" + _AP_HEAD + "(?i:git(\\.exe)?) config --global core\\.hooksPath" + _AP_TAIL + ")",
                  "read_file(.env)", "command(regex:wget( .*)?)"],
         "ask": ["command(*)",
-                "command(regex:" + _AP_HEAD + "a\\+b \\[x\\]\\{1\\}\\|\\^\\$\\?\\\\y" + _AP_TAIL + ")",
-                "command(regex:" + _AP_HEAD + "npm run" + _AP_TAIL + ")"],
+                "command(regex:" + _AP_HEAD + "(?i:a\\+b(\\.exe)?) \\[x\\]\\{1\\}\\|\\^\\$\\?\\\\y" + _AP_TAIL + ")",
+                "command(regex:" + _AP_HEAD + "(?i:npm(\\.exe)?) run" + _AP_TAIL + ")"],
         "allow": ["command(regex:git status( .*)?)"]},
 }
 

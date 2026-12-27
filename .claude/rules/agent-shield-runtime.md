@@ -147,7 +147,8 @@ holds `Edit()` for `~/.gitconfig`, `~/.config/git/config`, `~/.git-hooks/**`,
 file tools only, not a shell redirect. A PowerShell profile under a
 redirected Documents folder (OneDrive) is not matched. `rm -rf` and `rm -fr`
 are in `ask`, in the same way as `git reset --hard`; `rm -r -f` and
-`Remove-Item -Recurse` do not match.
+`Remove-Item -Recurse` do not match. With Claude Code 2.1.353 in auto mode,
+print mode refused `rm -rf` for lack of approval, while `rm -r` ran.
 
 Telemetry is off: managed settings set `env.DISABLE_TELEMETRY` and
 `env.DISABLE_ERROR_REPORTING` to `1`, and a managed key wins over the same key
