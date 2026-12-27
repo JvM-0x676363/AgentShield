@@ -73,8 +73,13 @@ the managed rules installed, it did not. A machine without Git Bash is not
 tested.
 
 In Git Bash, Claude Code can still start `powershell`, `pwsh`, or `cmd`. Each one
-needs approval, also to run a `.ps1` script. This was checked with the managed
-rules installed, in auto mode.
+needs approval, also to run a `.ps1` script.
+
+In auto mode, Claude Code can also refuse to start PowerShell and not ask. It
+tells the model which tools are denied, and the model can treat `powershell` in
+Bash as a way around the denied tool. Both results were seen on Windows on
+27 December 2026 with the managed rules installed. If this occurs, run the
+script in your own terminal. Manual mode is not tested.
 
 ## Windows Codex sandbox note
 

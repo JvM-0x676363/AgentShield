@@ -7,7 +7,8 @@ All notable changes to this project are documented here.
 ## 1.3.10 - 2026-12-27
 
 Upgrade note: on Windows, Claude Code now needs Git Bash to run commands, and it
-asks before it runs a `.ps1` script. Install Git for Windows first.
+asks before it runs a `.ps1` script. Install Git for Windows first. In auto mode,
+Claude Code can refuse to start PowerShell and not ask; run the script yourself.
 
 - **Security: Claude Code could run PowerShell commands that no rule covered.**
   On Windows, the `Bash()` rules do not apply to the PowerShell tool. The tool is
