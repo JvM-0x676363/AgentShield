@@ -16,7 +16,8 @@ asks before it runs a `.ps1` script. Install Git for Windows first.
   installer shows a warning when it does not find Git Bash.
 - **Security: Claude Code now asks before Bash starts another shell.** In auto
   mode, `powershell -Command`, `pwsh -Command`, `cmd //c`, and `bash -c` ran a
-  recursive delete without a prompt, because no rule sees the inner command.
+  recursive delete without a prompt, because no rule sees the inner command. The
+  rules also match `.exe` and the usual spellings, such as `PowerShell`.
 - The README is shorter and starts with the install steps, the checks, and the
   changes on your machine. It now says that the installer sets the global Git
   `core.hooksPath`, and that there is no supported uninstaller.
