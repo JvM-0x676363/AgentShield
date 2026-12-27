@@ -8,6 +8,34 @@ function Get-ToolCatalog {
     return ([System.IO.File]::ReadAllText($path) | ConvertFrom-Json)
 }
 
+# True when this account can find bash.exe from Git for Windows.
+function Test-GitBashAvailable {
+    $candidates = @($env:CLAUDE_CODE_GIT_BASH_PATH)
+    $git = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($git) {
+        # git.exe is in cmd\, bin\, or <arch>\bin\ of the Git folder.
+        $parent = Split-Path -Parent (Split-Path -Parent $git.Path)
+        $candidates += Join-Path $parent "bin\bash.exe"
+        $grandparent = Split-Path -Parent $parent
+        if ($grandparent) { $candidates += Join-Path $grandparent "bin\bash.exe" }
+    }
+    foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if ($base) { $candidates += Join-Path $base "Git\bin\bash.exe" }
+    }
+    if ($env:LOCALAPPDATA) { $candidates += Join-Path $env:LOCALAPPDATA "Programs\Git\bin\bash.exe" }
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Leaf)) { return $true }
+    }
+    return $false
+}
+
+# The Claude Code rules deny the PowerShell tool, so Git Bash is its only shell.
+function Write-GitBashNotice {
+    if (Test-GitBashAvailable) { return }
+    Warn "Git Bash not found for this account. The rules turn off the PowerShell tool of Claude Code,"
+    Warn "  so Claude Code cannot run commands until Git for Windows is installed."
+}
+
 # Returns the first x.y.z in the scanner's version output, or "".
 function Get-InstalledToolVersion {
     param([string]$Binary)

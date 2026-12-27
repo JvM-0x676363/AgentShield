@@ -231,6 +231,12 @@ if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3) {
     $failedTargets = 1
 }
 
+$claudeSelectors = @("all", "claude", "claude-code", "claude-managed", "managed")
+if (@($Only | Where-Object { $claudeSelectors -contains $_ }).Count -gt 0) {
+    . (Join-Path $ScriptDir "lib\SecurityTools.ps1")
+    Write-GitBashNotice
+}
+
 # requirements.toml permits only elevated Windows sandbox.
 $codexSelectors = @("all", "codex", "codex-user", "codex-managed", "managed")
 $codexRequested = @($Only | Where-Object { $codexSelectors -contains $_ }).Count -gt 0

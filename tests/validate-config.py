@@ -949,6 +949,7 @@ if tomllib:
 section("5. Permission rules (syntax and coherence)")
 # =============================================================================
 RULE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*\(.+\)$")
+BARE_DENY = {"claude-code": ("PowerShell",), "claude-managed": ("PowerShell",)}
 for mid, m in sorted(manifests.items()):
     for spec in m.get("files", []):
         if spec.get("strategy") != "merge-permission-lists" and spec.get("strategy") != "overwrite":
@@ -962,7 +963,9 @@ for mid, m in sorted(manifests.items()):
         if not any(buckets.values()):
             continue
 
-        bad = [r for rs in buckets.values() for r in rs if not RULE.match(str(r))]
+        # A bare tool name is valid only where it removes the whole tool on purpose.
+        bad = [r for b, rs in buckets.items() for r in rs
+               if not RULE.match(str(r)) and not (b == "deny" and r in BARE_DENY.get(mid, ()))]
         check(not bad, "  %s: Tool(pattern) syntax across all rules" % mid, bad or "")
 
         for b, rs in buckets.items():
@@ -1010,6 +1013,29 @@ for _id in ("claude-code", "claude-managed"):
         _ok = any(_cmd == g or _cmd.startswith(g + " ") for g in _gated)
         check(_ok, "  %s: '%s' matches deny or ask" % (_id, _cmd),
               "" if _ok else "falls into default -- %s, and auto mode does not prompt" % _porque)
+
+# Bash() rules do not reach Claude Code's PowerShell tool. The bare deny removes
+# the tool. A scoped PowerShell() rule turns it back on next to the Bash rules,
+# and CLAUDE_CODE_USE_POWERSHELL_TOOL=0 stops Claude Code without Git Bash.
+for _id in ("claude-code", "claude-managed"):
+    _payloads = [f.get("payload") or {} for f in manifests[_id].get("files", [])]
+    _perms = next((p["permissions"] for p in _payloads if p.get("permissions")), {})
+    check("PowerShell" in _perms.get("deny", []),
+          "  %s: deny removes the PowerShell tool" % _id)
+    _scoped = [r for p in _payloads for rs in p.get("permissions", {}).values()
+               if isinstance(rs, list) for r in rs if r.startswith("PowerShell(")]
+    for _f in manifests[_id].get("files", []):
+        for _patch in (_f.get("profile_patch") or {}).values():
+            _scoped += [r for rs in _patch.get("add", {}).values() for r in rs
+                        if r.startswith("PowerShell(")]
+            if "PowerShell" in _patch.get("remove", {}).get("permissions.deny", []):
+                _scoped.append("profile_patch removes the PowerShell deny")
+    check(not _scoped, "  %s: no scoped PowerShell() rule turns the tool on" % _id, _scoped or "")
+    check(not any("CLAUDE_CODE_USE_POWERSHELL_TOOL" in p.get("env", {}) for p in _payloads),
+          "  %s: CLAUDE_CODE_USE_POWERSHELL_TOOL is not set" % _id)
+for _rel in ("scripts/windows/install.ps1", "scripts/windows/deploy.ps1"):
+    check(re.search(r"(?m)^\s*Write-GitBashNotice\s*$", read(_rel)),
+          "  %s: warns when Git Bash is missing" % _rel)
 
 # Sensitive data egress: agents must not inspect Kubernetes Secrets.
 K8S_SECRET_COMMANDS = (

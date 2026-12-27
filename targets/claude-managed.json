@@ -29,6 +29,7 @@
   ],
   "notes": [
     "DIRECT CONSEQUENCE of allowManagedPermissionRulesOnly=true: permission rules in ~/.claude/settings.json of ALL users are IGNORED by the CLI: including those written by this package in the user layer. Only this managed source applies. CLAUDE.md continues to function normally.",
+    "The bare 'PowerShell' deny removes the PowerShell tool, because no Bash() rule reaches it. Do not replace it with PowerShell(...) rules: one scoped rule turns the tool on next to the Bash deny rules. Do not set CLAUDE_CODE_USE_POWERSHELL_TOOL=0 either: without Git Bash, Claude Code then refuses to start.",
     "allowManagedHooksOnly=true disables any hook declared in user settings. If any team depends on custom hooks, they must be included here.",
     "allowManagedHooksOnly=true also disables statusLine declared in user settings without warning. Therefore, the package statusLine comes from here: it is the only source the CLI accepts under this flag. Developers who had custom statuslines lose them: if any team depends on one, it must be added here.",
     "Managed CLAUDE.md and ~/.claude/CLAUDE.md are CONCATENATED by the CLI, not overwritten. Therefore, the user target declares superseded_by pointing here: with this file present, the user block is removed, paying the core cost once per prompt.",
@@ -171,7 +172,8 @@
             "Bash(kubectl get secrets:*)",
             "Bash(kubectl describe secret:*)",
             "Bash(kubectl describe secrets:*)",
-            "Bash(kubectl create token:*)"
+            "Bash(kubectl create token:*)",
+            "PowerShell"
           ],
           "ask": [
             "Bash(python:*)",

@@ -203,7 +203,8 @@
             "Bash(kubectl get secrets:*)",
             "Bash(kubectl describe secret:*)",
             "Bash(kubectl describe secrets:*)",
-            "Bash(kubectl create token:*)"
+            "Bash(kubectl create token:*)",
+            "PowerShell"
           ],
           "ask": [
             "Bash(python:*)",

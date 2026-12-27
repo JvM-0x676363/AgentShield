@@ -233,7 +233,7 @@
       },
       "no_permission_bypass": {
         "expressable": true,
-        "mechanism": "permissions.disableBypassPermissionsMode=disable"
+        "mechanism": "permissions.disableBypassPermissionsMode=disable; permissions.deny PowerShell removes the tool that Bash() rules do not reach"
       }
     },
     "codex-cli": {

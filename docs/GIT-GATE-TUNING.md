@@ -16,6 +16,9 @@ deny the common `--no-verify` and `-n` forms and ask before `--amend`.
 | Push, destructive history and worktree changes | Approval or deny | Approval or deny | Approval or deny |
 | Hook bypass and force push patterns | Denied | Direct bypass deny; commits remain in Ask | Forbidden |
 
+On Windows, Claude Code also has a PowerShell tool that `Bash()` rules do not
+cover. AgentShield denies the whole tool, so Git commands go through Git Bash.
+
 Command permissions inspect command text, not Git's parsed arguments. The
 Claude patterns cover common bypass flags before or after a commit message.
 But these rules are not a complete integrity boundary for every shell
