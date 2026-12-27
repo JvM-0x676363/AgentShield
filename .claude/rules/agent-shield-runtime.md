@@ -191,7 +191,17 @@ that is not installed has no effect. Know these limits:
 On Windows with 2.1.353 and the managed rules installed, the real `fastsh`
 server asked before `rm -rf` through `run`, `run_batch`, and `session`, and ran
 `git status` without a prompt. The `terminal` rules were tested only with a
-server that uses the same tool name and runs nothing, not with Claude Desktop.
+server that uses the same tool name and runs nothing.
+
+**The `PowerShell` deny also stops Claude from using the Terminal panel of Claude
+Desktop.** With the managed rules installed on Windows, the app refused
+`echo "git push"` through `run_in_terminal`: "Your organization's policy does not
+allow shell commands". In the code of Claude Desktop 20.3155.1, a managed deny of
+the whole `Bash` or `PowerShell` tool causes this, for any command. So the
+`terminal` rules are a second layer that the app does not reach. Claude still runs
+commands through Bash. The same rule is on Linux and macOS, where this was not
+tested. On a Mac, the app has a similar block for its simulator tools; whether this
+rule causes it is not known. Do not remove the deny to get the panel back.
 
 Telemetry is off: managed settings set `env.DISABLE_TELEMETRY` and
 `env.DISABLE_ERROR_REPORTING` to `1`, and a managed key wins over the same key
