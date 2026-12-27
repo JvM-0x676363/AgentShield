@@ -3060,7 +3060,8 @@ if check(os.path.isfile(os.path.join(ROOT, GITHUB_WORKFLOW)), "exists: %s" % GIT
         check(_term in _workflow, "  GitHub validation workflow contains %s" % _term)
     # Branch protection requires these two job names.
     for _job in ("Windows validation", "Unix shell validation"):
-        check(re.search(r"^\s+(?:- )?name: %s$" % re.escape(_job), _workflow, re.M),
+        check(re.search(r"^    name: (?:%s|\$\{\{ .*\|\| '%s' \}\})$"
+                        % (re.escape(_job), re.escape(_job)), _workflow, re.M),
               "  GitHub validation workflow keeps the required check '%s'" % _job)
     # A pwsh step reports only the exit code of its last command. Three
     # commands in one step hid a failing validator behind 'git diff --check'.

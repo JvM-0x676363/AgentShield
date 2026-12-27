@@ -63,17 +63,14 @@ jobs:
         run: powershell -NoProfile -File tests/rollback-windows.ps1
 
   unix:
-    name: ${{ matrix.name }}
+    name: ${{ matrix.os == 'macos-latest' && 'macOS validation' || 'Unix shell validation' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
+      # macOS runners queue for a long time, so pull requests skip them.
       matrix:
-        include:
-          - name: Unix shell validation
-            os: ubuntu-latest
-          - name: macOS validation
-            os: macos-latest
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
