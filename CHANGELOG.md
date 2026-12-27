@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Security: Claude Code could run PowerShell commands that no rule covered.**
+  On Windows, the `Bash()` rules do not apply to the PowerShell tool. The tool is
+  on when Git Bash is missing, or when a user sets
+  `CLAUDE_CODE_USE_POWERSHELL_TOOL=1`. The rules now deny the tool. Upgrade note:
+  Claude Code on Windows needs Git Bash to run commands. The installer shows a
+  warning when it does not find it.
+- **Security: Claude Code now asks before Bash starts another shell.** In auto
+  mode, `powershell -Command`, `pwsh -Command`, `cmd //c`, and `bash -c` ran a
+  recursive delete without a prompt, because no rule sees the inner command. This
+  also adds a prompt when Claude Code runs a `.ps1` script.
 - The README is shorter and starts with the install steps, the checks, and the
   changes on your machine. It now says that the installer sets the global Git
   `core.hooksPath`, and that there is no supported uninstaller.

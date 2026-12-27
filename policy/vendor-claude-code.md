@@ -86,6 +86,24 @@ are in `ask`, in the same way as `git reset --hard`; `rm -r -f` and
 `Remove-Item -Recurse` do not match. With Claude Code 2.1.353 in auto mode,
 print mode refused `rm -rf` for lack of approval, while `rm -r` ran.
 
+**`Bash()` rules do not reach the PowerShell tool.** With the tool on, Claude
+Code 2.1.353 in auto mode ran `Remove-Item -Recurse -Force` and `curl.exe`
+without a prompt. So `deny` holds the bare name `PowerShell`, which removes the
+tool, also when a user sets `CLAUDE_CODE_USE_POWERSHELL_TOOL=1`. On Windows,
+Claude Code then needs Git Bash to run commands. Do not use these alternatives:
+
+- A scoped rule such as `PowerShell(git push *)`: the docs say that it turns
+  the tool on next to the Bash deny rules.
+- `CLAUDE_CODE_USE_POWERSHELL_TOOL=0`: without Git Bash, Claude Code refuses to
+  start.
+
+A shell that starts from Bash is the same kind of gap: in auto mode,
+`powershell -Command "Remove-Item ..."`, `pwsh -Command`, `cmd //c "rd ..."`,
+and `bash -c 'rm -rf ...'` ran without a prompt. So `ask` names `powershell`,
+`pwsh` and `cmd`, with and without `.exe`, and `bash -c`, `bash -lc` and
+`sh -c`. A script run with `powershell -File` prompts too. A full path to the
+program, or other letter case, does not match.
+
 Telemetry is off: managed settings set `env.DISABLE_TELEMETRY` and
 `env.DISABLE_ERROR_REPORTING` to `1`, and a managed key wins over the same key
 in user settings. Any non-empty value opts out, `0` included. The user-scope

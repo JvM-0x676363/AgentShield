@@ -391,6 +391,12 @@ if ($machineRc -eq 3) {
     Err "  will remain active, and it is editable by the developer."
 }
 
+$claudeSelectors = @("all", "claude", "claude-code", "claude-managed", "managed")
+if (@($Only | Where-Object { $claudeSelectors -contains $_ }).Count -gt 0) {
+    . (Join-Path $ScriptDir "lib\SecurityTools.ps1")
+    Write-GitBashNotice
+}
+
 # User Discovery
 Write-AgentShieldEvent -Event "phase" -Phase "user_discovery"
 Section "User Discovery"

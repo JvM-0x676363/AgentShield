@@ -60,6 +60,21 @@ the sessions on, an administrator does these steps:
 AgentShield does not set this value, and the steps are not tested here. See the
 [vendor guide](https://code.claude.com/docs/en/admin-setup#wsl-sessions-in-claude-code-desktop).
 
+## Claude Code shell on Windows
+
+Claude Code needs Git Bash, which is part of Git for Windows. AgentShield denies
+the PowerShell tool, because the `Bash()` rules do not apply to it. The Windows
+installer shows a warning when it does not find Git Bash. Without Git Bash,
+Claude Code has no shell tool.
+
+Checked on Windows on 27 December 2026 with Claude Code 2.1.353: with
+`CLAUDE_CODE_USE_POWERSHELL_TOOL=1`, the session had the PowerShell tool. With
+`PowerShell` denied on the command line, it did not. A machine without Git Bash
+is not tested.
+
+In Git Bash, Claude Code can still start `powershell`, `pwsh`, or `cmd`. Each one
+needs approval, also to run a `.ps1` script.
+
 ## Windows Codex sandbox note
 
 The managed Windows fallback requires the `elevated` sandbox implementation.
