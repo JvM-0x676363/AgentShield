@@ -53,6 +53,7 @@ function Show-Invisible {
 
 $ok = 0
 $fail = 0
+$skipped = 0
 
 foreach ($mf in (Get-ChildItem (Join-Path $Root "targets") -Filter *.json | Sort-Object Name)) {
     $target = Get-Content $mf.FullName -Raw | ConvertFrom-Json
@@ -132,6 +133,9 @@ foreach ($mf in (Get-ChildItem (Join-Path $Root "targets") -Filter *.json | Sort
 
         foreach ($osk in @("windows", "linux", "darwin")) {
             $rotulo = "{0}[{1}] payload_by_os/{2}" -f $target.id, $idx, $osk
+            # Join-Path needs a real C: drive, so the Windows layout runs only
+            # on Windows. The CI Windows job covers it.
+            if ($osk -eq "windows" -and $env:OS -ne "Windows_NT") { $skipped++; continue }
             $lar = @{ windows = "C:\Users\x"; linux = "/home/x"; darwin = "/Users/x" }[$osk]
 
             # PS side: copy spec (Set-PayloadByOs mutates in place) + real engine.
@@ -191,6 +195,6 @@ if ($fail -gt 0) {
 } else {
     Write-Host ("RESULT: {0} OK, {1} FAIL" -f $ok, $fail) -ForegroundColor Green
 }
-Write-Host "PARITY-JSON: DONE ok=$ok fail=$fail skipped=0"
+Write-Host "PARITY-JSON: DONE ok=$ok fail=$fail skipped=$skipped"
 if ($fail -gt 0) { exit 1 }
 exit 0

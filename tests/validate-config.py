@@ -2445,7 +2445,8 @@ if check(os.path.isfile(os.path.join(ROOT, PARITY)), "exists: %s" % PARITY):
         linha = [l for l in r.stdout.split("\n") if "PARITY-JSON: DONE" in l]
         check(r.returncode == 0 and bool(linha),
               "  byte-for-byte parity confirmed",
-              detail=(linha[0].strip() if linha else "no result line"))
+              detail=(linha[0].strip() if linha
+                      else "no result line: %s" % " ".join((r.stdout + r.stderr).split())[-600:]))
     else:
         check(False, "  byte-for-byte parity NOT verified",
               "powershell absent", warn_only=True)
@@ -3214,7 +3215,9 @@ for _suite in ("mcp-template-entrypoints.py", "mcp-template-selection.py"):
         continue
     _run = subprocess.run([sys.executable, os.path.join(ROOT, "tests", _suite)],
                           capture_output=True, text=True)
-    check(_run.returncode == 0, "  " + _suite, "exit=%s" % _run.returncode)
+    check(_run.returncode == 0, "  " + _suite,
+          "exit=%s" % _run.returncode if _run.returncode == 0
+          else "exit=%s: %s" % (_run.returncode, " ".join((_run.stdout + _run.stderr).split())[-600:]))
 
 section("12b. Documentation coverage")
 # =============================================================================
