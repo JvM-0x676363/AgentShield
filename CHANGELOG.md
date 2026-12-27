@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.12 - 2026-12-27
+
+Upgrade note: Codex asks before it runs `bash -c` or `sh -c`. The rules still miss
+some commands, so keep the Codex sandbox on.
+
 - **Security: Codex now asks before `bash -c` and `sh -c`.** On Debian, a
   forbidden `curl` ran inside a nested shell. Codex rules also miss a command in a
   line with a redirect, a variable, a glob, a subshell, or a loop, and no rule can
