@@ -20,7 +20,8 @@ On Windows, Claude Code also has a PowerShell tool that `Bash()` rules do not
 cover. AgentShield denies the whole tool, so Git commands go through Git Bash.
 A command inside `powershell`, `pwsh`, `cmd`, `bash -c`, or `sh -c` needs approval.
 The same Git commands need approval through the `terminal` and `fastsh` MCP
-servers; other MCP servers that run commands have no rule.
+servers; other MCP servers that run commands have no rule. Antigravity also asks
+before these shells run a command.
 
 Command permissions inspect command text, not Git's parsed arguments. The
 Claude patterns cover common bypass flags before or after a commit message.

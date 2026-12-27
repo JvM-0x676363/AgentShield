@@ -141,10 +141,22 @@ chained line into separate calls, each call meets its own rule; only a
 single call tests the chained form.
 
 This is friction, not containment. A rule still misses a command built at run
-time (`iex`), passed to another interpreter (`cmd /c curl`), called by its
-full path, or placed on a new line. The containment is the
-terminal sandbox under `toolPermission: proceed-in-sandbox`; with
+time (`iex`), called by its full path, or placed on a new line. The containment
+is the terminal sandbox under `toolPermission: proceed-in-sandbox`; with
 `always-proceed`, a chained command would run outside it without a prompt.
+
+### A shell inside the command
+
+No rule sees the command inside another shell. On Debian with CLI 1.6.4
+(27 December 2026), `sh -c 'rm -rf dir'` deleted a project folder without a
+prompt, while `rm -rf dir` asked. The sandbox does not protect the project
+folder. So `ask` names `powershell`, `pwsh`, `cmd`, `bash -c`, `bash -lc`, and
+`sh -c`. With these rules, `bash -c`, `bash -lc`, `sh -c`, `ls && sh -c`, and
+`env bash -c` asked. `/bin/sh -c` and `bash -ec` still ran, and so does a script
+file such as `bash ./script.sh`. A PowerShell script that starts with
+`powershell -File` asks. On Windows with the same version, `powershell`,
+`PowerShell.EXE`, `pwsh`, `cmd /c`, `CMD.exe /c`, `bash -c`, and
+`git status; powershell` asked, and `Get-Content powershell.txt` ran.
 
 Linux and macOS keep prefix rules, and there the CLI checks each part of a
 chained line. On Debian 13 WSL2 with CLI 1.6.0 (27 December 2026), in print
