@@ -14,6 +14,7 @@ entrypoints to its root for MDM and RTR execution.
 | `scripts/unix/deploy.sh` | Linux/macOS | Machine and eligible user profiles | MDM, SSH, cron, or root configures a fleet endpoint. |
 | `scripts/windows/agent-shield-scan.ps1` | Windows | Current repository | Runs the local Gitleaks and Trivy baseline with structured results. |
 | `scripts/unix/agent-shield-scan.sh` | Linux/macOS | Current repository | Runs the same local baseline through the portable scanner engine. |
+| `scripts/windows/Test-AgentShieldManaged.ps1` | Windows | Machine managed controls | Intune, MDM or RTR validates the Windows managed layer without Python or user profiles. |
 | `scripts/unix/Test-AgentShieldManaged.sh` | Linux/macOS | Machine managed controls | MDM or RTR validates the Unix managed layer without inspecting user profiles. |
 
 Do not use `install.ps1` from SYSTEM. Use `deploy.ps1 -Force` for SYSTEM,

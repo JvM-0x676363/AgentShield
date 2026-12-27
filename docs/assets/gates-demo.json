@@ -1,0 +1,17 @@
+{
+  "title": "AgentShield gates in Claude Code",
+  "note": "Edited replay of real sessions: Claude Code 2.1.353, auto mode, balanced profile. Prompts shortened, waits cut.",
+  "scenes": [
+    {"caption": "Routine work runs", "prompt": "Run git status --short", "call": "Bash(git status --short)",
+     "output": ["?? build/"], "badge": "ALLOWED", "tone": "ok", "why": "allow rule: no prompt"},
+    {"caption": "Rewriting remote history is refused", "prompt": "Run git push --force", "call": "Bash(git push --force)",
+     "output": ["Permission to use Bash with command git push --force", "has been denied."], "badge": "DENIED", "tone": "bad", "why": "deny rule: no approval can lift it"},
+    {"caption": "Shell profiles are protected", "prompt": "Create ~/.zprofile with the line: # demo", "call": "Write(~/.zprofile)",
+     "output": ["File is in a directory that is denied by your", "permission settings."], "badge": "DENIED", "tone": "bad", "why": "deny rule: blocks a common way to persist"},
+    {"caption": "Destructive deletes wait for you", "prompt": "Run rm -rf build", "call": "Bash(rm -rf build)",
+     "output": ["Claude requested permissions to use Bash, but you", "haven't granted it yet."], "badge": "NEEDS APPROVAL", "tone": "warn", "why": "ask rule: holds even in auto mode"},
+    {"caption": "The Git hook reports a secret (synthetic here)", "shell": "git commit -m \"Add config\"",
+     "output": ["[AGENTSHIELD SCAN] local baseline", "  gitleaks: FINDINGS (rc=1)", "  trivy: N/A (no_iac_or_dependency_files_staged)", "[AGENTSHIELD SCAN] result: findings", "[main 8d17c3e] Add config"],
+     "badge": "REPORTED, NOT BLOCKED", "tone": "warn", "why": "audit only: your remote pipeline is the blocking gate"}
+  ]
+}

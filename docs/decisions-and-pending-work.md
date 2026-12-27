@@ -1,6 +1,6 @@
 # Security decisions and pending work for AI agents
 
-> Continuity record, 28 November 2026.
+> Continuity record, last reviewed on 27 December 2026.
 >
 > This document holds the project's architecture decisions and pending work.
 > Do not include secrets, credentials, tokens, private keys, output from
@@ -251,6 +251,23 @@ Closed backlog items, kept for their decisions:
   Access is unchanged. The installer still writes the key, and
   `verify-install.py` reads its absence as `false` through the manifest field
   `omitted_at_zero`.
+- **Antigravity home file rules protected nothing (fixed in v1.3.6 and
+  v1.3.7).** The CLI does not expand `~` in `read_file()` and `write_file()`,
+  on Windows or on Linux, so `~/.ssh` and the other credential rules did not
+  apply. The manifest field `home_path_rules_by_os` makes both engines write
+  the absolute user folder. macOS gets the same form and is not tested.
+- **Antigravity command rules on Windows missed chained lines, other letter
+  case and `.exe` (fixed in v1.3.5 and v1.3.8).** `git status; curl x`,
+  `CURL x` and `git.exe push --force` matched no rule and ran in the sandbox.
+  The manifest field `command_regex_any_position` covers all three for deny
+  and ask rules. On Linux, the CLI checks each part of a chained line.
+- **Hook and shell files, telemetry and project MCP servers (v1.3.6).** The
+  file tools can no longer edit the Git hook settings or the shell profiles.
+  `rm -rf` asks, telemetry is off where the product allows it, and Claude
+  Code does not approve project MCP servers in bulk.
+- **Opengrep evaluated, not adopted (27 December 2026).** See
+  [OPENGREP-EVALUATION.md](OPENGREP-EVALUATION.md) for the admission
+  requirements.
 - **Dependency-audit allowlist: decided narrower than the draft.** The
   `allow_dependency_audits` intent allows `npm audit` and asks for
   `npm audit fix` in Claude Code and Antigravity; `validate-config.py`
@@ -264,7 +281,6 @@ Closed backlog items, kept for their decisions:
 - **Rollback roadmap.** `docs/roadmap.md` has a "Cross-platform uninstall and
   rollback" section with the draft's acceptance criteria.
 - **Plugin template admission checklist.** Now part of item 4.
-
 - Reviewed Git, dependencies, Docker/Kubernetes, infrastructure, network, and
   arbitrary execution, with the aim of blocking real risk while preserving
   productivity.

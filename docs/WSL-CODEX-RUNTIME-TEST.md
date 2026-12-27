@@ -178,8 +178,6 @@ A listing does not prove that the server never starts. Use a control test:
 3. Check the marker.
 4. Repeat with the managed file moved aside. Then restore it.
 
-
-
 ```bash
 probe_home="$(mktemp -d)"
 printf '#!/bin/sh\ntouch "%s/started"\nexec sleep 5\n' "$probe_home" > "$probe_home/mcp.sh"

@@ -26,7 +26,7 @@ shared with Codex, are imported here:
 Run these from the repo root. The validators use only the Python standard library.
 
 ```bash
-python tests/validate-config.py                     # ~1300 cross-file checks; must report 0 FAIL
+python tests/validate-config.py                     # cross-file checks; must report 0 FAIL
 python tests/validate-config.py --sync-claude-rule  # regenerate .claude/rules/agent-shield-runtime.md from policy/
 python tests/validate-config.py --check-tools       # also checks scanner binaries on PATH (not in CI)
 python tests/parity-behavior.py [--quiet]           # runs both engines on synthetic manifests, compares bytes on disk
@@ -134,5 +134,5 @@ Everything else is outside the endpoint payload:
 - `benchmarks/`: synthetic security fixtures and a scorecard harness.
 - `tmp/`, `dist/`, `.worktrees/`: gitignored scratch, build output, and worktrees.
 
-Docs index: `docs/INDEX.md`. Script arguments: `docs/SCRIPT-REFERENCE.md`.
+Docs index: `docs/README.md`. Script arguments: `docs/SCRIPT-REFERENCE.md`.
 Platform limits: `docs/PLATFORMS.md`.

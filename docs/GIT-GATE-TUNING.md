@@ -19,12 +19,11 @@ deny the common `--no-verify` and `-n` forms and ask before `--amend`.
 Command permissions inspect command text, not Git's parsed arguments. The
 Claude patterns cover common bypass flags before or after a commit message.
 But these rules are not a complete integrity boundary for every shell
-spelling. Antigravity can match regexes token by token when it parses a
-command. The pilot on CLI 1.5.11 did not show that a rule catches a bypass
-flag after the commit message, because the agent refused the unsafe request
-before a tool call. AgentShield therefore keeps `git commit` in Ask and does
-not install the unverified regex rules. [The roadmap](roadmap.md) tracks a
-future opt-in pilot. CI and pull request review stay necessary.
+spelling. AgentShield keeps `git commit` in Ask for Antigravity. A chained
+line on Windows once skipped that rule, and only the terminal sandbox stopped
+the commit. The rules now match chained commands too, but an Allow rule would
+need writes to `.git`. [The roadmap](roadmap.md) records the decision and the
+tests a future opt-in would need. CI and pull request review stay necessary.
 
 Codex's managed `security_workspace` profile extends `:workspace`, which
 protects `.git` as read-only. Current Codex clients accept command rules only

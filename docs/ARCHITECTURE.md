@@ -58,7 +58,8 @@ flowchart LR
     m["Manifest file entry"] --> os["Select the OS<br/>dest, payload_by_os"]
     os --> p["profile_patch<br/>strict / balanced / developer"]
     p --> r["command_regex_by_os<br/>Antigravity on Windows"]
-    r --> s["Strategy<br/>overwrite, md-block, remove,<br/>merge-permission-lists,<br/>merge-mcp, merge-missing-keys"]
+    r --> h["home_path_rules_by_os<br/>Antigravity: ~ becomes the user folder"]
+    h --> s["Strategy<br/>overwrite, md-block, remove,<br/>merge-permission-lists,<br/>merge-mcp, merge-missing-keys"]
     s --> d["stricter_list_wins<br/>one list per rule"]
     d --> w["Write the file<br/>backup or rollback receipt"]
 ```
@@ -131,6 +132,9 @@ agent-shield/
 │   └── security-tools.sh
 ├── scripts/      Windows, Unix, and scanner entry points
 ├── hooks/        audit hook and installed scanner launcher
+├── statusline/   Claude Code status line
+├── integrations/ operator assets: Falcon RTR, VS Code GPO, Bitbucket, Claude Mod
+├── rollback-payloads/  known earlier payloads for the rollback pilot
 ├── tests/        source, parity, and endpoint verification
 ├── benchmarks/   synthetic security evaluation fixtures
 └── docs/         architecture, operations, platform, and roadmap material

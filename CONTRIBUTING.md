@@ -30,7 +30,7 @@ limitations instead of silently degrading a control.
 ## Pull requests
 
 Describe the problem, the intended behavior, the affected operating systems
-and agents, and validation evidence. Keep public documentation in English;
+and agents, and validation evidence. Keep public documentation in English.
 
 GitHub runs `Validate repository` for each pull request to `main`, once a week,
 and on demand. It does not run again after a merge, because `main` accepts only

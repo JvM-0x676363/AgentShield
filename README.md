@@ -14,6 +14,12 @@ default.
 > workflow validates its package; configure blocking scanning in the remote
 > pipeline that owns your merge and release decisions.
 
+![Five short scenes in a terminal. git status runs without a prompt. git push --force is denied. Creating ~/.zprofile is denied. rm -rf build needs approval, even in auto mode. The Git hook reports a synthetic secret in a commit and does not block it.](docs/assets/gates-demo.gif)
+
+*Edited replay of real Claude Code sessions with the `balanced` profile and the
+managed layer. Prompts are shortened and waits are cut. The transcript is
+[gates-demo.json](docs/assets/gates-demo.json).*
+
 ## Supported integrations
 
 | Integration | User configuration | Managed enforcement |
