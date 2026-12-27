@@ -893,6 +893,15 @@ for _mid in ("claude-code", "claude-managed"):
                             intents["confirm_interpreters_and_infra"]["claude_nested_shells"])
                 if r not in _pp.get("ask", [])]
     check(not _missing, "  %s: asks before another shell runs a command" % _mid, _missing or "")
+    # Bash() rules do not reach an MCP tool that runs commands. Each parameter
+    # that carries a command needs the whole pattern list.
+    _mcp = intents["confirm_mcp_shell_commands"]
+    _wanted = ["%s:%s)" % (_param[:-1], _text) for _param in _mcp["claude_parameters"]
+               for _text in _mcp["claude_patterns"]] + _mcp["claude_always_ask"]
+    _found = [r for r in _pp.get("ask", []) if r.startswith("mcp__")]
+    check(_wanted and sorted(_wanted) == sorted(_found),
+          "  %s: asks before an MCP tool runs a destructive or publishing command" % _mid,
+          sorted(set(_wanted) ^ set(_found))[:6] or "")
 
 _pp = _permissions_of("antigravity")
 _missing = ["read_file(%s)" % _antigravity_path(p) for p in _home_secret_paths
