@@ -21,7 +21,8 @@ cover. AgentShield denies the whole tool, so Git commands go through Git Bash.
 A command inside `powershell`, `pwsh`, `cmd`, `bash -c`, or `sh -c` needs approval.
 The same Git commands need approval through the `terminal` and `fastsh` MCP
 servers; other MCP servers that run commands have no rule. Antigravity also asks
-before these shells run a command.
+before these shells run a command. Codex asks before `bash -c` and `sh -c`, but
+its rules miss a Git command in a line with a redirect, a variable, or a glob.
 
 Command permissions inspect command text, not Git's parsed arguments. The
 Claude patterns cover common bypass flags before or after a commit message.

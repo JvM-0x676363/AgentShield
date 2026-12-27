@@ -115,3 +115,35 @@ weaker network isolation and does not support denied read paths.
   token), `~/.gem/credentials` and `~/.cargo/credentials.toml`. On Linux and
   macOS, `:workspace` already excludes `HOME`.
 - **Deletes.** `requirements.toml` prompts for `rm -rf` and `rm -fr`.
+
+### What the command rules do not see
+
+Command rules are not a containment boundary. The sandbox is. This was measured
+on Debian with Codex 0.172.0, in real `codex exec` sessions, with test rules in a
+trusted project instead of `/etc/codex`. A rule that forbids `curl` gave these
+results:
+
+| Command | Result |
+|---|---|
+| `curl --version`, `/usr/bin/curl --version` | Blocked |
+| `ls && curl --version`, `curl --version \| head -1` | Blocked |
+| `bash -c`, `bash -lc`, `sh -c`, or `env bash -c` with `curl` inside | Ran |
+| `curl --version > o.txt`, `curl --version $EXTRA` | Ran |
+| `ls *.md; curl --version`, `(curl --version)`, a `for` loop | Ran |
+
+Codex runs each command as `/bin/bash -lc '<command>'`. It checks the parts of a
+simple line. With a redirect, a variable, a glob, a subshell, or a loop, no rule
+for the inner command applied.
+
+- **Covered.** `requirements.toml` prompts for `bash -c` and `sh -c`. In the test,
+  the rule stopped both, and `ls *.md | wc -l` and `git status > s.txt` still ran.
+- **Not covered.** `bash -lc`, `env bash -c`, and each line in the last two rows
+  of the table. `bash -c '...' > file` also ran.
+- **Why there is no `-lc` rule.** It also matches the wrapper that Codex adds. In
+  the test it stopped `ls *.md | wc -l`. Developers would approve most lines
+  without reading them.
+- **`rm -rf`.** Codex refused it with its own check, also inside `sh -c`, and
+  before any rule of ours.
+- **Windows.** Not measured: the Codex sandbox did not start. There is no rule for
+  `powershell` or `cmd`, because Codex can use PowerShell as its own wrapper, and
+  a rule could then ask for every command.

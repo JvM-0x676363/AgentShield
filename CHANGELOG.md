@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Security: Codex now asks before `bash -c` and `sh -c`.** On Debian, a
+  forbidden `curl` ran inside a nested shell. Codex rules also miss a command in a
+  line with a redirect, a variable, a glob, a subshell, or a loop, and no rule can
+  close that without asking for most commands. The Codex reference lists what was
+  measured. The sandbox stays the real control.
+
 ## 1.3.11 - 2026-12-27
 
 Upgrade note: Claude Code and Antigravity ask more often. If you use the
