@@ -75,8 +75,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\build-package.ps1 -Ou
 CI (`.github/workflows/validate.yml`) runs on pull requests, weekly, and on
 demand, not after a merge. Windows runs the validator (which includes behavioral
 and JSON parity), a whitespace check, the package build, and the hook, detector,
-and rollback tests. Ubuntu and macOS run `bash -n`, the validator, the rollback
-test, and dry-runs of `install.sh` and `deploy.sh`. Keep one command in each
+and rollback tests. Ubuntu, and macOS outside pull requests, run `bash -n`, the
+validator, the rollback test, and dry-runs of `install.sh` and `deploy.sh`. Keep one command in each
 `pwsh` step: only the last exit code counts. `main` requires linear history.
 
 ## Architecture

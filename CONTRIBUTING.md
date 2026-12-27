@@ -41,7 +41,7 @@ up-to-date pull requests, so the merge puts the tested tree on `main`.
 | `Windows validation` (required) | Whitespace against the base, configuration, parity between the engines, release packaging |
 | `Windows behavior tests` | Hook prototypes, the managed detector, rollback receipts |
 | `Unix shell validation` (required) | Shell syntax, configuration, rollback receipts, installer and deployer dry-runs, the native hook prototype |
-| `macOS validation` | The same as on Linux, except the native hook prototype |
+| `macOS validation` (weekly and on demand only) | The same as on Linux, except the native hook prototype |
 
 These jobs use read-only repository permissions and do not deploy to endpoints.
 Keep one command in each PowerShell step: the step reports only the exit code
