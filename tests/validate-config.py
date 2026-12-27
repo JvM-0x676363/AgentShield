@@ -2943,7 +2943,8 @@ deploy_req = ps_array(read("deploy.ps1"), "required")
 # ZIP did not install on Linux. The build names each entry itself, and CI
 # installs from the built ZIP.
 _build = re.sub(r"(?m)^\s*#.*$", "", read("build-package.ps1"))
-check("Compress-Archive" not in _build and '.Replace("\\", "/")' in _build
+check("Compress-Archive" not in _build
+      and '$entry = $name.Replace("\\", "/")' in _build and "(Join-Path $Staging $name), $entry," in _build
       and re.search(r"^\s+Write-PackageZip -Staging", _build, re.M),
       "build-package writes ZIP entry names with /")
 _ci = read(".github/workflows/validate.yml")
