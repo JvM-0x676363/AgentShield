@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Security: Claude Code now asks before an MCP tool runs a destructive or
+  publishing command.** `Bash()` rules do not reach MCP tools: in auto mode, an
+  `rm -rf` through the `fastsh` server ran without a prompt. The new rules cover
+  the Claude Desktop terminal and `fastsh`, and need Claude Code 2.1.352 or
+  later. Each `run_batch` call of `fastsh` with `jobs` now asks.
+
 ## 1.3.10 - 2026-12-27
 
 Upgrade note: on Windows, Claude Code now needs Git Bash to run commands, and it

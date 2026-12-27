@@ -173,6 +173,24 @@ that a rule does not match them. In auto mode, Claude Code tells the model which
 tools are denied, so the model can refuse to start PowerShell from Bash and not
 ask. Then the developer runs the script.
 
+**`Bash()` rules do not reach an MCP tool that runs commands.** In auto mode,
+an `rm -rf` through the `fastsh` server ran without a prompt. So `ask` holds
+parameter rules such as `mcp__fastsh__run(cmd:*rm -rf*)` for two servers:
+`terminal`, which Claude Desktop includes, and `fastsh`. A rule for a server
+that is not installed has no effect. Know these limits:
+
+- They need Claude Code 2.1.352 or later. Version 2.1.337 ignored them and still
+  applied the other rules.
+- They ask, also for a force push that `Bash()` denies. They look for the text at
+  any position, so a search for `git push` asks too.
+- Claude Code does not read inside objects, so each `run_batch` call of `fastsh`
+  with `jobs` asks. A call with `cmds` asks only when a command matches.
+- Text sent to a running `fastsh` session, and the command tool of any other MCP
+  server, have no rule.
+
+The rules were tested with a server that uses the same tool names and runs
+nothing, not with Claude Desktop.
+
 Telemetry is off: managed settings set `env.DISABLE_TELEMETRY` and
 `env.DISABLE_ERROR_REPORTING` to `1`, and a managed key wins over the same key
 in user settings. Any non-empty value opts out, `0` included. The user-scope

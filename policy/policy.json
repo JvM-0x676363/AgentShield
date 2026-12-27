@@ -129,6 +129,39 @@
         "sh -*c *"
       ]
     },
+    "confirm_mcp_shell_commands": {
+      "rationale": "An MCP tool that runs commands is not covered by Bash() rules. Ask when its command text holds a destructive or publishing command. Rules for a server that is not installed have no effect.",
+      "claude_parameters": [
+        "mcp__terminal__run_in_terminal(command)",
+        "mcp__fastsh__run(cmd)",
+        "mcp__fastsh__run_batch(cmds)",
+        "mcp__fastsh__session(cmd)"
+      ],
+      "claude_patterns": [
+        "*rm -rf*",
+        "*rm -fr*",
+        "*Remove-Item*",
+        "*rd /s*",
+        "*rmdir /s*",
+        "*git push*",
+        "*git reset --hard*",
+        "*git clean*",
+        "*git rebase*",
+        "*git restore*",
+        "*git branch -d*",
+        "*git remote set-url*",
+        "*git filter-branch*",
+        "*git commit*--no-verify*",
+        "*git commit* -n *",
+        "*core.hooksPath*",
+        "*chmod 777*",
+        "*kubectl*secret*",
+        "*kubectl create token*"
+      ],
+      "claude_always_ask": [
+        "mcp__fastsh__run_batch(jobs:*)"
+      ]
+    },
     "allow_scanners": {
       "rationale": "A scanner that requires a prompt is unlikely to run. These commands must remain available.",
       "commands": [
@@ -223,6 +256,10 @@
         "expressable": true,
         "mechanism": "permissions.ask"
       },
+      "confirm_mcp_shell_commands": {
+        "expressable": true,
+        "mechanism": "permissions.ask mcp__<server>__<tool>(parameter:*text*) for the listed tools only; Claude Code 2.1.352 or later. A command tool of another MCP server has no rule"
+      },
       "allow_scanners": {
         "expressable": true,
         "mechanism": "permissions.allow"
@@ -277,6 +314,10 @@
       "confirm_interpreters_and_infra": {
         "expressable": true,
         "mechanism": "approval_policy=on-request"
+      },
+      "confirm_mcp_shell_commands": {
+        "expressable": true,
+        "mechanism": "requirements.toml MCP allowlist, empty unless the code-quality template adds its server, so no command-running MCP server starts"
       },
       "allow_scanners": {
         "expressable": true,
@@ -334,6 +375,10 @@
       "confirm_interpreters_and_infra": {
         "expressable": true,
         "mechanism": "permissions.ask command()"
+      },
+      "confirm_mcp_shell_commands": {
+        "expressable": true,
+        "mechanism": "MCP tools ask by default; permissions.allow names only the scanner servers"
       },
       "allow_scanners": {
         "expressable": true,
