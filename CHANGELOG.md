@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Documentation: the README shows the gates in a short GIF, made from real
+  Claude Code sessions. `docs/assets/render_gates_gif.py` draws it from the
+  transcript in `docs/assets/gates-demo.json`.
+
 ## 1.3.8 - 2026-12-27
 
 Upgrade note: re-run the installer or deploy on Windows hosts with the
