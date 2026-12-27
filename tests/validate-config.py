@@ -538,10 +538,9 @@ check("Resolve-CodexExecutableForProfile" in _sandbox_helper and
       "Codex helper resolves executable inside target profile")
 check("Get-Command \"codex" not in _sandbox_helper and "PATH administrativo" not in _sandbox_helper,
       "Codex helper does not use shared administrative PATH")
-check(os.path.isfile(os.path.join(ROOT, "docs", "windows-sandbox-followup.md")),
+check(os.path.isfile(os.path.join(ROOT, "docs", "WINDOWS-SANDBOX.md")),
       "Windows sandbox tracking record exists")
-check("setup" in read("docs/windows-sandbox-followup.md") and
-      "refresh had errors" in read("docs/windows-sandbox-followup.md"),
+check("`setup refresh had errors`" in read("docs/WINDOWS-SANDBOX.md"),
       "Windows sandbox tracking record preserves rollout error")
 
 _unix_install = read("install.sh")
@@ -3244,7 +3243,7 @@ def _anchor(titulo):
 
 _docs_md = ["README.md", ARCHITECTURE_DOC, OPERATIONS_DOC, "tests/README.md", "targets/README.md",
             "integrations/bitbucket/README.md", "integrations/vscode-gpo/README.md", "docs/README.md",
-            "docs/ARCHITECTURE.md", "docs/BENCHMARK-RUNNER-CONTRACT.md", "docs/CLAUDE-MODS.md", "docs/INDEX.md",
+            "docs/ARCHITECTURE.md", "docs/BENCHMARK-RUNNER-CONTRACT.md", "docs/CLAUDE-MODS.md",
             "docs/MACOS-SMOKE-TEST.md", "docs/OPERATIONS.md", "docs/PLATFORMS.md"]
 _total_links = 0
 for _f in _docs_md:

@@ -4,7 +4,7 @@
 
 The `elevated` fallback can be provisioned successfully for the test identity,
 but some Windows Codex Desktop sessions fail before loading `AGENTS.md` with a
-setup-refresh error. The issue persisted after re-provisioning and rebooting on
+setup-refresh error: `setup refresh had errors`. The issue persisted after re-provisioning and rebooting on
 the affected endpoint.
 
 Do not downgrade to `unelevated`, disable sandboxing, or run Codex Desktop

@@ -18,7 +18,6 @@
 | [decisions-and-pending-work.md](decisions-and-pending-work.md) | Decisions and the open backlog |
 | [roadmap.md](roadmap.md) | Planned improvements that are not active controls |
 | [BENCHMARK-RUNNER-CONTRACT.md](BENCHMARK-RUNNER-CONTRACT.md) | Isolation requirements for future benchmark automation |
-| [LOCALIZATION.md](LOCALIZATION.md) | English-only migration checklist |
 
 ```mermaid
 flowchart LR

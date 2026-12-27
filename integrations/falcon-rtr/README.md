@@ -31,9 +31,9 @@ transcripts remain available for authorized investigation.
 
 ## Build artifacts
 
-For the published v1.1.1 pair, download `agent-shield.zip` and
-`agent-shield-integrations.zip` from the [release page](https://github.com/JvM-0x676363/AgentShield/releases/tag/v1.1.1).
-Verify each archive against its published SHA-256 before importing it.
+For a published pair, download `agent-shield.zip` and
+`agent-shield-integrations.zip` from the [latest release](https://github.com/JvM-0x676363/AgentShield/releases/latest).
+Use two archives of the same version. Verify each archive against its published SHA-256 before importing it.
 
 To build both artifacts from a reviewed checkout:
 
@@ -51,8 +51,8 @@ operator workstation; never transfer it to endpoints.
 1. Verify both downloaded ZIPs against the digests in the selected GitHub release.
    For a local build, record both SHA-256 values printed by the builder.
 2. Compare the digest assignment in each packaged apply script with the verified
-   `agent-shield.zip` digest. The v1.1.1 operator ZIP includes both assignments. Source templates
-   and the published v1.1.0 integrations ZIP contain `<AGENTSHIELD_PACKAGE_SHA256>`.
+   `agent-shield.zip` digest. Published operator ZIPs include both assignments from v1.1.1. Source
+   templates and the v1.1.0 integrations ZIP contain `<AGENTSHIELD_PACKAGE_SHA256>`.
    In those copies, edit only the assignment in each script. The original Unix
    script also uses the placeholder in its validation condition. Leave that
    condition intact. When upgrading, update the Falcon file and both apply

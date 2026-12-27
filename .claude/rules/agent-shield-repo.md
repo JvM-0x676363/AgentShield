@@ -102,5 +102,5 @@ python tests/validate-config.py     # Tier 1, free local validation
 bash tests/simulate-all.sh          # Tier 2, requires model API access
 ```
 
-The CI pipeline exercises installers in real dry-run mode: static analysis does not
-catch runtime defects on unexercised code paths.
+Also run each changed installer in dry-run mode. CI does not run the installers,
+and static analysis does not catch runtime defects on unexercised code paths.

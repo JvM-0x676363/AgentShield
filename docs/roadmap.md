@@ -3,7 +3,7 @@
 This roadmap describes planned work. An item becomes an active control only
 after the team implements it, tests it, and documents it as a control.
 
-## Platform validation after v1.1.1
+## Platform validation
 
 | Work item | Next evidence |
 |---|---|
@@ -12,8 +12,8 @@ after the team implements it, tests it, and documents it as a control.
 | Windows Desktop thread startup | Verify whether a new thread starts on the previously affected endpoint. Track this separately from the [successful CLI MXC pilots](WINDOWS-SANDBOX.md). |
 | Automatic MXC fallback (deferred) | On an approved test VM, establish whether a failed MXC startup leads to a successful run under the permitted elevated legacy backend. The earlier run with MXC disabled exercised a different starting condition. |
 
-The v1.1.1 release checks verified both Falcon apply scripts against the
-published deployment ZIP digest. Tenant workflow execution remains a
+Each release build checks that both Falcon apply scripts embed the digest of
+the deployment ZIP. Tenant workflow execution remains a
 deployment-specific check. See the [Falcon mock and pilot procedure](../integrations/falcon-rtr/README.md).
 
 ## Approved offline dependencies
@@ -86,8 +86,9 @@ are enough repeated runs to define meaningful trend thresholds.
 
 Claude Mods are optional executable extensions, not a control boundary. The
 initial evaluation and admission criteria are in
-[CLAUDE-MODS.md](CLAUDE-MODS.md). A read-only security-posture panel is available as a local prototype using
-the existing sanitized scan-state record. It was evaluated on 13 December
+[CLAUDE-MODS.md](CLAUDE-MODS.md). A read-only security-posture panel is
+available as a local prototype using the existing sanitized scan-state
+record. It was evaluated on 13 December
 2026 in Debian on WSL. It cannot run where the managed layer sets
 `allowManagedHooksOnly`, so it serves only hosts without that layer.
 AgentShield does not deploy a Mod.
@@ -102,13 +103,11 @@ needs those writes, so a chained line would then change the repository
 without approval. The deny and ask rules now also match chained commands
 (see `policy/vendor-antigravity.md`). Before considering an opt-in Allow
 rule again, test the candidate permission policy in a disposable Git
-repository and isolated user profile on Windows, Linux, and macOS. Record the CLI version, effective rules,
-actual tool decisions, and whether Git changed the fixture. Ordinary commits
-must run without approval; `--no-verify`, `-n`, `--amend`, and push must never
-run automatically. An agent response without a tool event is not evidence of
-the permission decision. The CLI 1.5.11 pilot on Windows showed only that a
-benign project Ask regex asked for approval. The agent refused the unsafe
-bypass prompt before a tool call.
+repository and isolated user profile on Windows, Linux, and macOS. Record the
+CLI version, effective rules, actual tool decisions, and whether Git changed
+the fixture. Ordinary commits must run without approval; `--no-verify`, `-n`,
+`--amend`, and push must never run automatically. An agent response without a
+tool event is not evidence of the permission decision.
 
 ## Cross-platform uninstall and rollback
 
