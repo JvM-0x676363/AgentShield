@@ -47,6 +47,11 @@ Code tab session, the managed deny rule refused a write to `~/.zprofile`, and
 the managed telemetry variables were set. The vendor also says that a Cowork
 session on the machine reads the deployed policy. That is not tested here.
 
+**Terminal panel.** With the managed rules, Claude cannot run commands in the
+Terminal panel, because they deny the PowerShell tool. Claude uses Bash instead.
+Checked on Windows on 27 December 2026; not tested on Linux or macOS. See the
+[Claude Code reference](../policy/vendor-claude-code.md).
+
 **WSL sessions on Windows.** Claude Desktop turns off its WSL sessions when
 `C:\Program Files\ClaudeCode\managed-settings.json` exists. The AgentShield
 managed layer writes that file. The CLI in a WSL terminal still works. To turn

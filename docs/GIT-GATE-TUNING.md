@@ -20,7 +20,9 @@ On Windows, Claude Code also has a PowerShell tool that `Bash()` rules do not
 cover. AgentShield denies the whole tool, so Git commands go through Git Bash.
 A command inside `powershell`, `pwsh`, `cmd`, `bash -c`, or `sh -c` needs approval.
 The same Git commands need approval through the `terminal` and `fastsh` MCP
-servers; other MCP servers that run commands have no rule. Antigravity also asks
+servers; other MCP servers that run commands have no rule. With the managed rules,
+Claude Desktop also refuses each command that Claude sends to its Terminal panel,
+because the PowerShell tool is denied. Antigravity also asks
 before these shells run a command. Codex asks before `bash -c` and `sh -c`, but
 its rules miss a Git command in a line with a redirect, a variable, or a glob.
 

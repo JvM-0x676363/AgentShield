@@ -85,6 +85,8 @@ But you, or an agent, can then edit those rules.
 - On Windows, Claude Desktop turns off its WSL sessions when it finds the
   administrator rules. [The platform notes](docs/PLATFORMS.md#claude-desktop)
   explain how to turn them on.
+- With the administrator rules, Claude cannot run commands in the Terminal panel
+  of Claude Desktop. It uses Bash instead.
 - It downloads Gitleaks and Trivy, and installs three VS Code extensions. To skip
   these, see [Options](#options).
 - There is no supported uninstaller yet. The [roadmap](docs/roadmap.md) lists

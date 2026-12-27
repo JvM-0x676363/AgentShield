@@ -9,6 +9,9 @@ All notable changes to this project are documented here.
   line with a redirect, a variable, a glob, a subshell, or a loop, and no rule can
   close that without asking for most commands. The Codex reference lists what was
   measured. The sandbox stays the real control.
+- **Docs: Claude cannot use the Terminal panel of Claude Desktop.** Since 1.3.10,
+  the managed rules deny the PowerShell tool, and the app then refuses each command
+  that Claude sends to the panel. Claude still uses Bash.
 
 ## 1.3.11 - 2026-12-27
 
