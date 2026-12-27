@@ -159,8 +159,8 @@ macOS is not tested.
 `deny` holds `write_file()` for `~/.gitconfig`, `~/.config/git/config`,
 `~/.git-hooks`, `~/.git-template`, the shell profiles and the PowerShell
 profile folders. It also holds `read_file()` for `~/.config/gh`,
-`~/.gem/credentials` and `~/.cargo/credentials.toml`. On Windows these rules
-are written with the absolute path (see above), and they are the only control
+`~/.gem/credentials` and `~/.cargo/credentials.toml`. The engines write these
+rules with the absolute path (see above), and they are the only control
 on those files: `allowNonWorkspaceAccess: false` does not stop the file tools.
 `rm -rf` and `rm -fr` are in `ask`.
 

@@ -202,7 +202,7 @@ and extract the `policies` folder, containing `.admx` and `.adml` files under `l
 | `ExtensionGalleryServiceUrl` | Point to internal marketplace, if configured |
 | `UpdateMode` | Control VS Code application updates |
 
-> **Caution with `AllowedExtensions`**: this is an exclusive allowlist. If you list only the 4
+> **Caution with `AllowedExtensions`**: this is an exclusive allowlist. If you list only the 3
 > security extensions, **all other extensions are disabled** for developers.
 > Include all required team extensions or pilot in a test OU first.
 

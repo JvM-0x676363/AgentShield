@@ -51,7 +51,10 @@ developer-owned `~/.codex/config.toml`.
 Use Codex Settings to select Workspace write, Ask for approval, disabled
 sandbox network access, and cached web search. Approve for me is an optional
 user choice that routes eligible approvals through automatic review without
-expanding the workspace sandbox.
+expanding the workspace sandbox. To turn telemetry off on Windows, set
+`analytics.enabled = false` and `feedback.enabled = false` in
+`~/.codex/config.toml` by hand. The managed defaults set both on Linux and
+macOS.
 
 With the `code-quality` MCP template, the managed `requirements.toml` allowlists
 `semgrep`, but Windows Codex does not read the managed server definition. Register

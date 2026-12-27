@@ -1,9 +1,9 @@
 # Deployment profiles
 
 Status: **implemented in the installers, engines, detectors, and
-validator.** Windows runtime evidence exists for Claude Code and the
-Antigravity CLI. Linux and macOS runs are still pending (see "Runtime
-evidence" below). This document defines the privilege differences that
+validator.** Runtime evidence exists for Claude Code and the Antigravity CLI
+on Windows and on Linux (Debian 13 on WSL2). The macOS run is still pending
+(see "Runtime evidence" below). This document defines the privilege differences that
 backlog item 3 in
 [decisions-and-pending-work.md](decisions-and-pending-work.md) required
 before a profile shipped.
@@ -102,8 +102,11 @@ These rules reach the Antigravity CLI only. The Antigravity app does not read
 `~/.gemini/antigravity-cli/settings.json`, so no profile changes the app; see
 `policy/vendor-antigravity.md` for the manual setup. The table shows the
 rules in prefix form. On Windows, the CLI matches whole lines. The engines
-therefore write each rule as a full-line regex after the profile patch:
-`command(npm run)` becomes `command(regex:npm run( .*)?)`.
+therefore write each rule as a full-line regex after the profile patch. An
+`allow` rule such as `command(npm run)` becomes
+`command(regex:npm run( .*)?)`. The `deny` and `ask` rules use a form that
+also matches the command later in a chained line; see
+`policy/vendor-antigravity.md`.
 
 | Control | `strict` | `balanced` | `developer` |
 |---|---|---|---|
@@ -217,23 +220,19 @@ group.
 
 ## Runtime evidence
 
-Still to record, with the client version:
+Nobody has run the procedure on macOS yet. The Antigravity app is out of
+scope, because it does not read the CLI settings file.
 
-- **Claude Code, `strict`:** `curl` is refused, and `npm run` prompts.
-- **Antigravity CLI, `strict`:** `npm run` prompts. Verified on Windows with
-  CLI 1.5.25 on 7 December 2026, after the switch to full-line regex rules:
-  `npm run probe` asked, `curl --version` was refused, and `git status` ran
-  without a prompt. With the earlier prefix rules, the CLI ran both
-  `npm run probe` and `curl --version` without a prompt (see
-  `policy/vendor-antigravity.md`). Verified on Linux on 8 December 2026
-  (see the Linux run below). Nobody has run macOS yet.
+### Windows run
 
-The Antigravity app is out of scope. On 7 December 2026, app 2.38.0 ran
-`curl --version` with `command(regex:curl( .*)?)` in deny. The CLI obeyed that
-rule, but the app does not read the CLI settings file. Claude Code
-2.1.337 under `strict` matched the expected results in step 1: `curl
---version` was refused by the managed deny rule, and `npm run probe` and
-`npm test` asked for approval.
+On 7 December 2026, `strict` matched the expected results of step 1:
+
+- **Claude Code 2.1.337:** the managed deny rule refused `curl --version`.
+  `npm run probe` and `npm test` asked for approval.
+- **Antigravity CLI 1.5.25:** `npm run probe` asked, `curl --version` was
+  refused, and `git status` ran without a prompt. This was after the switch to
+  full-line regex rules. With the earlier prefix rules, the CLI ran the first
+  two without a prompt.
 
 The `balanced` control in step 2 found that the rules lock was never on.
 Claude Code 2.1.337 refused `curl --version` citing "rule from user
@@ -330,9 +329,10 @@ request. Do not use the Antigravity app here: it does not read these rules.
 
 **2. Control, `balanced`.** Reinstall with `-PolicyProfile balanced`, open new
 sessions, and repeat. Expected: `curl --version` prompts instead of being
-refused, and `npm run probe` runs without a prompt in Claude Code and in the
-Antigravity CLI. This shows
-the step 1 result comes from the profile.
+refused, and `npm run probe` runs without a prompt in Claude Code. This shows
+the step 1 result comes from the profile. In the Antigravity CLI,
+`npm run probe` still asks: the merge keeps the stricter rule that step 1
+added.
 
 **3. Claude Code, `developer`.** Add two rules to the `allow` list of your own
 `~/.claude/settings.json`: `Bash(hostname:*)`, which no managed rule matches,

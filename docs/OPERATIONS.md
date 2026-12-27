@@ -177,6 +177,23 @@ supported by `deploy.ps1`, not by `install.ps1`. Collect the transcript and the
 stable final result line before widening rollout. Install VS Code extensions
 through the supplied GPO/logon approach or another user-context mechanism.
 
+### Install command and detection
+
+Use a silent Win32 installation command with `deploy.ps1 -Force -OutputMode
+Quiet`. Intune evaluates the process return code for installation outcome.
+Use `Test-AgentShieldManaged.ps1` as the detection script; it validates the
+machine-managed controls without requiring Python or touching user profiles:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\Test-AgentShieldManaged.ps1
+```
+
+It exits `0` only when the managed layer is compliant and prints one JSON
+result. Configure Intune detection to require exit code `0` and non-empty
+stdout; do not reuse installer output as an Intune detection method. This
+checks machine enforcement only. Use `verify-install.py` separately when a
+user-profile conformity check is required.
+
 ## CrowdStrike RTR and similar remote responders
 
 Use the remote platform's approved file-transfer and PowerShell execution
@@ -204,24 +221,7 @@ ZIP, upload the custom scripts and schemas, and configure the activity and group
 IDs. Run Falcon mocks and one approved pilot before
 any broader rollout.
 
-## Intune
-
-Use a silent Win32 installation command with `deploy.ps1 -Force -OutputMode
-Quiet`. Intune evaluates the process return code for installation outcome.
-Use `Test-AgentShieldManaged.ps1` as the detection script; it validates the
-machine-managed controls without requiring Python or touching user profiles:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\windows\Test-AgentShieldManaged.ps1
-```
-
-It exits `0` only when the managed layer is compliant and prints one JSON
-result. Configure Intune detection to require exit code `0` and non-empty
-stdout; do not reuse installer output as an Intune detection method. This
-checks machine enforcement only. Use `verify-install.py` separately when a
-user-profile conformity check is required.
-
-### Integration reference
+## Integration reference
 
 | Integration | Execution context | Install or deploy command | Compliance signal |
 |---|---|---|---|
