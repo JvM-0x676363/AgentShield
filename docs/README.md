@@ -14,6 +14,7 @@
 | [MACOS-SMOKE-TEST.md](MACOS-SMOKE-TEST.md) | Non-destructive macOS runtime validation procedure |
 | [ROLLBACK-KNOWN-PAYLOADS.md](ROLLBACK-KNOWN-PAYLOADS.md) | Rollback receipts for known AgentShield payloads |
 | [CLAUDE-MODS.md](CLAUDE-MODS.md) | Optional, local-only Claude Mods evaluation |
+| [OPENGREP-EVALUATION.md](OPENGREP-EVALUATION.md) | Opengrep as a future audit-only source-code scanner |
 | [decisions-and-pending-work.md](decisions-and-pending-work.md) | Decisions and the open backlog |
 | [roadmap.md](roadmap.md) | Planned improvements that are not active controls |
 | [BENCHMARK-RUNNER-CONTRACT.md](BENCHMARK-RUNNER-CONTRACT.md) | Isolation requirements for future benchmark automation |
