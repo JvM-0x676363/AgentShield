@@ -111,9 +111,8 @@ python3 tests/parity-behavior.py
 Expected results:
 
 - `validate-config.py` reports zero failures.
-- `rollback-created-file.py` runs its cases here. On Windows it skips them, and
-  CI does not run it, so this is its only Linux run. Record the count of
-  passed, failed and skipped cases.
+- `rollback-created-file.py` runs its cases here. On Windows it skips them.
+  Record the count of passed, failed and skipped cases.
 - `parity-behavior.py` prints `SKIP powershell-not-found` unless PowerShell is
   installed in the distribution. A skip is not a pass.
 

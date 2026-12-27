@@ -3053,11 +3053,23 @@ if check(os.path.isfile(os.path.join(ROOT, UNIX_DETECTOR)), "exists: %s" % UNIX_
 GITHUB_WORKFLOW = ".github/workflows/validate.yml"
 if check(os.path.isfile(os.path.join(ROOT, GITHUB_WORKFLOW)), "exists: %s" % GITHUB_WORKFLOW):
     _workflow = read(GITHUB_WORKFLOW)
-    for _term in ("pull_request:", "push:", "contents: read", "persist-credentials: false",
+    for _term in ("pull_request:", "schedule:", "contents: read", "persist-credentials: false",
                   "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-                  "python tests\\validate-config.py", "python tests\\parity-behavior.py",
-                  "bash -n scripts/unix/deploy.sh", "bash -n scripts/unix/agent-shield-scan.sh"):
+                  "run: python tests\\validate-config.py", "run: python3 tests/validate-config.py",
+                  "run: git diff --check HEAD^1 HEAD", 'bash -n "$file"'):
         check(_term in _workflow, "  GitHub validation workflow contains %s" % _term)
+    # Branch protection requires these two job names.
+    for _job in ("Windows validation", "Unix shell validation"):
+        check(re.search(r"^\s+(?:- )?name: %s$" % re.escape(_job), _workflow, re.M),
+              "  GitHub validation workflow keeps the required check '%s'" % _job)
+    # A pwsh step reports only the exit code of its last command. Three
+    # commands in one step hid a failing validator behind 'git diff --check'.
+    _steps = re.split(r"^\s+- name: ", _workflow, flags=re.M)[1:]
+    _multi = [s.splitlines()[0] for s in _steps
+              if re.search(r"^\s+run: [|>]", s, re.M) and not re.search(r"^\s+shell: bash$", s, re.M)]
+    check(not _multi, "  GitHub validation workflow has no multi-command PowerShell step", _multi or "")
+    _soft = re.findall(r"continue-on-error|\|\| true|; true", _workflow)
+    check(not _soft, "  GitHub validation workflow ignores no failure", _soft or "")
 check(os.path.isfile(os.path.join(ROOT, ".github", "dependabot.yml")),
       "exists: .github/dependabot.yml")
 check(os.path.isfile(os.path.join(ROOT, ".github", "CODEOWNERS")),
