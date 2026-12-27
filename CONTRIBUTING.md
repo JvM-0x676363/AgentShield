@@ -27,6 +27,16 @@ When a new validation rule is added, introduce the corresponding defect in a
 disposable copy and prove that the validator fails. Document platform-specific
 limitations instead of silently degrading a control.
 
+## Build the packages
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\build-package.ps1 `
+  -OutDir .\dist -Force -IncludeShell -IncludeFalconTemplates -IncludeGpo
+```
+
+`agent-shield.zip` goes to the endpoints. `agent-shield-integrations.zip` is for
+operators only. See [the script reference](docs/SCRIPT-REFERENCE.md#package-build).
+
 ## Pull requests
 
 Describe the problem, the intended behavior, the affected operating systems

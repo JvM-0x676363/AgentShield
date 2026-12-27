@@ -23,6 +23,9 @@ v1.3.0 to v1.3.8. Install from this release.
 - Documentation: the README shows the gates in a short GIF, made from real
   Claude Code sessions. `docs/assets/render_gates_gif.py` draws it from the
   transcript in `docs/assets/gates-demo.json`.
+- The README is shorter and starts with the install steps, the checks, and the
+  changes on your machine. It now says that the installer sets the global Git
+  `core.hooksPath`, and that there is no supported uninstaller.
 - Documentation review: removed the finished localization checklist and two
   redirect stubs, corrected the profile evidence status, merged the two Intune
   sections, and added the fixes since v1.3.5 to the decision record.
