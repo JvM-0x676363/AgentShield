@@ -169,7 +169,9 @@ expressions, and letter case counts, so the usual spellings are listed too. A
 mixed form such as `PoWerShell` does not match. A script run with
 `powershell -File` prompts; `bash ./script.sh` does not. On Debian with 2.1.337,
 a full path to the program and `env bash -c` also asked, although the docs say
-that a rule does not match them.
+that a rule does not match them. In auto mode, Claude Code tells the model which
+tools are denied, so the model can refuse to start PowerShell from Bash and not
+ask. Then the developer runs the script.
 
 Telemetry is off: managed settings set `env.DISABLE_TELEMETRY` and
 `env.DISABLE_ERROR_REPORTING` to `1`, and a managed key wins over the same key
