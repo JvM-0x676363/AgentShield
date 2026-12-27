@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.8 - 2026-12-27
+
 Upgrade note: re-run the installer or deploy on Windows hosts with the
 Antigravity CLI.
 
@@ -12,7 +14,11 @@ Antigravity CLI.
   matched only lowercase names, and `.exe` only on single-word commands, so
   `CURL ...` and `git.exe push --force` matched no rule. The program name now
   matches in any case and with `.exe`. Arguments keep their case, so
-  `git branch -D` still differs from `git branch -d`.
+  `git branch -D` still differs from `git branch -d`. Verified on Windows
+  with CLI 1.6.4: three such commands ran before and are refused now.
+- Documentation: Opengrep 2.1.0 was evaluated as a future audit-only
+  source-code scanner. It is not part of the baseline. See
+  `docs/OPENGREP-EVALUATION.md`.
 - Documentation: on Linux, the Antigravity CLI 1.6.0 checks each part of a
   chained line, so prefix rules hold there. In Claude Code auto mode,
   `rm -rf` waits for approval, as the ask rule intends.
