@@ -69,11 +69,12 @@ Claude Code has no shell tool.
 
 Checked on Windows on 27 December 2026 with Claude Code 2.1.353: with
 `CLAUDE_CODE_USE_POWERSHELL_TOOL=1`, the session had the PowerShell tool. With
-`PowerShell` denied on the command line, it did not. A machine without Git Bash
-is not tested.
+the managed rules installed, it did not. A machine without Git Bash is not
+tested.
 
 In Git Bash, Claude Code can still start `powershell`, `pwsh`, or `cmd`. Each one
-needs approval, also to run a `.ps1` script.
+needs approval, also to run a `.ps1` script. This was checked with the managed
+rules installed, in auto mode.
 
 ## Windows Codex sandbox note
 
