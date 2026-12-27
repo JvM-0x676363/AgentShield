@@ -72,6 +72,9 @@ Checked on Windows on 27 December 2026 with Claude Code 2.1.353: with
 `PowerShell` denied on the command line, it did not. A machine without Git Bash
 is not tested.
 
+In Git Bash, Claude Code can still start `powershell`, `pwsh`, or `cmd`. Each one
+needs approval, also to run a `.ps1` script.
+
 ## Windows Codex sandbox note
 
 The managed Windows fallback requires the `elevated` sandbox implementation.

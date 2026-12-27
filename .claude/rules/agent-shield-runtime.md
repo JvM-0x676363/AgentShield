@@ -161,6 +161,13 @@ Claude Code then needs Git Bash to run commands. Do not use these alternatives:
 - `CLAUDE_CODE_USE_POWERSHELL_TOOL=0`: without Git Bash, Claude Code refuses to
   start.
 
+A shell that starts from Bash is the same kind of gap: in auto mode,
+`powershell -Command "Remove-Item ..."`, `pwsh -Command`, `cmd //c "rd ..."`,
+and `bash -c 'rm -rf ...'` ran without a prompt. So `ask` names `powershell`,
+`pwsh` and `cmd`, with and without `.exe`, and `bash -c`, `bash -lc` and
+`sh -c`. A script run with `powershell -File` prompts too. A full path to the
+program, or other letter case, does not match.
+
 Telemetry is off: managed settings set `env.DISABLE_TELEMETRY` and
 `env.DISABLE_ERROR_REPORTING` to `1`, and a managed key wins over the same key
 in user settings. Any non-empty value opts out, `0` included. The user-scope
