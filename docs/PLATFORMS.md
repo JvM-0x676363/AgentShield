@@ -32,6 +32,34 @@ flowchart LR
     u --> same
 ```
 
+## Claude Desktop
+
+| Part of Claude Desktop | Instructions | Managed rules |
+|---|---|---|
+| Code tab, local session | Yes | Yes |
+| Code tab, WSL session | The files in the distribution | The files in the distribution |
+| Code tab, SSH or cloud session | The files on that host | The files on that host; none on a cloud host |
+| Chat | No | No |
+
+The Code tab runs Claude Code, so a local session reads the same `CLAUDE.md`
+and managed settings as the CLI. Checked on Windows on 27 December 2026: in a
+Code tab session, the managed deny rule refused a write to `~/.zprofile`, and
+the managed telemetry variables were set. The vendor also says that a Cowork
+session on the machine reads the deployed policy. That is not tested here.
+
+**WSL sessions on Windows.** Claude Desktop turns off its WSL sessions when
+`C:\Program Files\ClaudeCode\managed-settings.json` exists. The AgentShield
+managed layer writes that file. The CLI in a WSL terminal still works. To turn
+the sessions on, an administrator does these steps:
+
+1. Install AgentShield in the distribution. A WSL session does not read the
+   Windows rules by default.
+2. Set the value `disableWslSessions` to `0` (`REG_DWORD`) under
+   `HKLM\SOFTWARE\Policies\Claude`.
+
+AgentShield does not set this value, and the steps are not tested here. See the
+[vendor guide](https://code.claude.com/docs/en/admin-setup#wsl-sessions-in-claude-code-desktop).
+
 ## Windows Codex sandbox note
 
 The managed Windows fallback requires the `elevated` sandbox implementation.

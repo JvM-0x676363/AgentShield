@@ -54,6 +54,21 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\build-package.ps1 `
 | Experimental receipts | `-ExperimentalReceiptDir <absolute-dir>` | `--experimental-receipt-dir <absolute-dir>` | Source checkout only. Use a new, empty private directory for each run. Receipts cover new target files, newly created hook and scanner files, some appended guidance blocks, the two Git configuration keys together, one known previous Windows managed status-line payload, and canonical JSON key, permission-list, and MCP additions on Windows and Unix. Pre-existing hooks and scanner files are not reversible. This does not cover the full installation. Omit for normal deployment. |
 | List targets | `-ListTargets` | `--list-targets` | Lists manifest targets and exits without changes. |
 
+### The code-quality MCP template
+
+The template registers a command that can read your repository. Before you
+select it, review the Semgrep binary on `PATH` and the source of its rules. The
+installer does not install Semgrep. If you omit the option, existing user
+entries stay.
+
+For Codex, the option adds `semgrep` to the managed allowlist and needs
+administrator rights. On Linux and macOS it also defines the server. On
+Windows, register the server once with
+`codex mcp add semgrep -- semgrep mcp`. Without the option, the Codex allowlist
+is empty and blocks every server.
+
+### Rollback receipts
+
 Unix rollback receipts record the resolved parent directory. Preview and apply
 reject a destination redirected through a changed symbolic link. Older pilot
 receipts without this field are accepted only when the parent path has no

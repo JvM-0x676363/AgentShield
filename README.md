@@ -1,18 +1,12 @@
 # <img src="docs/assets/agentshield-logo.png" alt="AgentShield" width="440">
 
-Security baselines, deployment tooling, and validation for AI coding agents.
+AgentShield installs one security baseline for your AI coding agents: Claude
+Code (in the terminal and in Claude Desktop), OpenAI Codex CLI, and Google
+Antigravity. It works on Windows, Linux, macOS, and WSL.
 
-AgentShield helps teams use coding assistants with a consistent security
-baseline across developer workstations and managed endpoints. It configures
-Claude Code, Claude Desktop, OpenAI Codex CLI, Google Antigravity, and VS Code;
-protects common secret locations; installs an audit-only Git hook; and validates
-the package before rollout. Codex writable sandboxes keep network access off by
-default.
-
-> Local controls improve the developer experience; they do not replace an
-> organization-managed remote security and release pipeline. This repository's
-> workflow validates its package; configure blocking scanning in the remote
-> pipeline that owns your merge and release decisions.
+The agent can still do routine work. Rules refuse a forced push, and stop its
+file tools from opening common secret files or editing your shell profile. The
+agent asks you before it runs other risky commands.
 
 ![Five short scenes in a terminal. git status runs without a prompt. git push --force is denied. Creating ~/.zprofile is denied. rm -rf build needs approval, even in auto mode. The Git hook reports a synthetic secret in a commit and does not block it.](docs/assets/gates-demo.gif)
 
@@ -20,199 +14,172 @@ default.
 managed layer. Prompts are shortened and waits are cut. The transcript is
 [gates-demo.json](docs/assets/gates-demo.json).*
 
-## Supported integrations
+[Install](#install) · [Check that it works](#check-that-it-works) ·
+[Options](#options) · [Install on many machines](#install-on-many-machines) ·
+[Limits](#limits) · [Documentation](#documentation)
 
-| Integration | User configuration | Managed enforcement |
+## What it configures
+
+| Tool | What AgentShield adds | Can the developer change it? |
 |---|---|---|
-| Claude Code | Instructions, permissions, MCP | Managed settings |
-| Claude Desktop | MCP | Not available in product |
-| OpenAI Codex CLI | `AGENTS.md`; Windows defaults stay user-owned | `requirements.toml` |
-| Google Antigravity | Guidance and MCP (CLI and app); permissions reach the CLI only, so the app needs manual setup | Not available in product |
-| VS Code | Security extensions | GPO baseline available |
+| Claude Code: the CLI, and the Code tab of Claude Desktop | Instructions and permission rules | Not the managed rules, without administrator rights |
+| Codex CLI | Instructions, sandbox profiles, and command rules | Not the managed rules, without administrator rights |
+| Antigravity CLI | Instructions and permission rules | Yes. The product has no managed layer |
+| VS Code | Settings and security extensions | Yes, unless you also use the [GPO baseline](integrations/vscode-gpo/README.md) |
+| Git | A pre-commit scan for secrets and insecure configuration (Gitleaks and Trivy) | Yes. The scan reports problems and does not block the commit |
 
-Supported endpoint platforms are Windows, Linux, macOS, and Windows with WSL.
-See [platform notes](docs/PLATFORMS.md) for the current validation status.
+The rules do not apply to normal chats in Claude Desktop. The Antigravity app
+gets the instructions only. Set its permissions by hand, as
+[its reference](policy/vendor-antigravity.md) explains.
 
-```mermaid
-flowchart LR
-    pol["policy/<br/>intent and payloads"] --> tgt["targets/*.json<br/>what goes where"]
-    tgt --> eng["Two engines<br/>same bytes on disk"]
-    eng --> mach["Managed files<br/>administrator only"]
-    eng --> usr["User files<br/>Claude, Codex, Antigravity, VS Code"]
-    eng --> hook["Audit-only Git hook"]
-    mach --> agent["Coding agent"]
-    usr --> agent
-    hook --> ci["Remote CI/CD<br/>blocking gate"]
-```
+## Install
 
-[ARCHITECTURE.md](docs/ARCHITECTURE.md) shows the install flow, the engine
-pipeline, and the paths that the installer writes.
+You need Git and Python 3. The pre-commit scan uses Python on every system. On
+Linux and macOS, the installer uses it too.
 
-## What it does
-
-- Distributes a concise secure-development baseline and vendor-specific rules
-  for Claude, Codex, Antigravity, and VS Code.
-- Separates user defaults from administrator-managed enforcement where the
-  agent supports it.
-- Applies Claude permissions and MCP guidance, Codex managed requirements and
-  defaults, Antigravity CLI permissions and MCP guidance, and VS Code security
-  extensions.
-- Denies common secret and credential paths from managed Codex profiles and
-  keeps writable Codex sandbox networking disabled by default.
-- Adds Gitleaks and Trivy to an audit-only Git
-  pre-commit workflow, with a structured local scanner for terminal and endpoint automation.
-- Provides deterministic Windows PowerShell and Unix shell deployment engines.
-- Validates manifests, policy, payloads, platform behavior, and installer
-  parity before deployment.
-
-## Quick start
-
-Clone the source repository or extract a release ZIP, review the policy files,
-then choose the execution model that matches your endpoint. Source commands use
-`scripts/`; the release ZIP puts the runnable entry points at its root.
-
-Download `agent-shield.zip` from the [latest release](https://github.com/JvM-0x676363/AgentShield/releases/latest)
-for endpoint installation. Falcon RTR and VS Code GPO operators also need
-`agent-shield-integrations.zip` from the same release. Verify each download
-against its published SHA-256. The packaged Windows and Unix Falcon apply
-scripts expect the exact deployment ZIP from that release.
-Intune packaging uses the endpoint ZIP. Bitbucket templates and the opt-in Claude Mod
-are distributed in the tagged source. See the [operations guide](docs/OPERATIONS.md),
-[Falcon setup](integrations/falcon-rtr/README.md), [GPO guide](integrations/vscode-gpo/README.md)
-and [Bitbucket migration notes](integrations/bitbucket/README.md).
-
-### Developer workstation
-
-AgentShield configures every supported target by default. Use `-Only` or
-`--only` when the workstation needs a specific agent. Valid selectors are
-listed with `-ListTargets` or `--list-targets`. Claude Desktop has no
-baseline configuration target. To register the optional local Semgrep MCP for
-Claude Code, Claude Desktop (Windows/macOS) and Antigravity, pass
-`-McpTemplate code-quality` or `--mcp-template code-quality` with the default
-target selection. This registers a command with repository access. Review the
-Semgrep binary on PATH and its rules source before enabling it. The installer
-does not install Semgrep. Omitting the option preserves existing user entries.
-For Codex, the same option adds `semgrep` to the managed MCP allowlist in
-`requirements.toml`; this needs the administrator layer. On Linux and macOS it
-also defines the server in `/etc/codex/managed_config.toml`. Windows Codex
-ignores that file, so register the server once with
-`codex mcp add semgrep -- semgrep mcp`. Without the option, the Codex
-allowlist stays empty and blocks every server.
-
-The default deployment profile, `balanced`, is the baseline described here.
-Pass `-PolicyProfile strict` or `--policy-profile strict` to ask before
-`npm run`, `npm test`, and cloud reads and to deny `curl` and `wget`, or
-`developer` to let developers add their own Claude Code allow rules. See
-[docs/DEPLOYMENT-PROFILES.md](docs/DEPLOYMENT-PROFILES.md).
-
-Windows PowerShell:
+**1. Download the release.** Get `agent-shield.zip` from the
+[latest release](https://github.com/JvM-0x676363/AgentShield/releases/latest).
+Compare its SHA-256 with the value on that page. Then extract the ZIP and open a
+terminal in the extracted folder.
 
 ```powershell
-# Codex CLI only
-powershell -ExecutionPolicy Bypass -File .\scripts\windows\install.ps1 `
-  -Only codex -SkipTools -SkipVSCode
+Get-FileHash .\agent-shield.zip
+```
 
-# Claude Code only
-powershell -ExecutionPolicy Bypass -File .\scripts\windows\install.ps1 `
-  -Only claude-code -SkipTools -SkipVSCode
+**2. Preview the changes.** This command writes nothing.
+
+Windows, in PowerShell as administrator:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -DryRun
 ```
 
 Linux or macOS:
 
 ```bash
-# Codex CLI only
-bash ./scripts/unix/install.sh --only codex --skip-tools --skip-vscode
-
-# Claude Code only
-bash ./scripts/unix/install.sh --only claude-code --skip-tools --skip-vscode
+sudo bash install.sh --dry-run
 ```
 
-Run the installer as an administrator/root account when you need the managed
-enforcement layer. A non-privileged run still applies user-scoped defaults and
-reports that managed enforcement was not applied.
-
-### Codex on Windows
-
-Select **Workspace write**, **Ask for approval**, disabled sandbox network
-access, and cached web search in Codex Settings. This lets Codex work through
-ordinary workspace changes without granting network or full-filesystem access.
-If the desktop client offers **Approve for me**, it may be selected by the user
-to send eligible approvals to automatic review. The sandbox boundary remains
-the same. AgentShield enforces the permitted profiles and command restrictions
-through `%ProgramData%\OpenAI\Codex\requirements.toml`; it does not overwrite
-the developer-owned `~/.codex/config.toml`.
-
-### Fleet deployment
-
-For Intune, CrowdStrike RTR, SCCM, or another non-interactive execution
-system, use the multi-profile deployment script with an explicit force flag:
+**3. Install.** Run the same command without the preview option.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\windows\deploy.ps1 -Force -SkipTools -SkipVSCode
+powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-For Intune detection of the machine-managed layer, use the included native
-PowerShell detector. It does not require Python and does not inspect user
-profiles:
+```bash
+sudo bash install.sh
+```
+
+**4. Restart your agents.** They read the new rules when a session starts.
+
+Without administrator rights, the installer still configures your user profile.
+But you, or an agent, can then edit those rules.
+
+### What changes on your machine
+
+- The installer adds its rules to your settings and keeps yours. It saves the
+  previous file as `.bak`.
+- It sets the global Git options `core.hooksPath` and `init.templateDir`. If you
+  already use a global `core.hooksPath`, write down its value first. Git then
+  stops running the hooks in each repository's `.git/hooks` folder.
+- On Windows, Claude Desktop turns off its WSL sessions when it finds the
+  administrator rules. [The platform notes](docs/PLATFORMS.md#claude-desktop)
+  explain how to turn them on.
+- It downloads Gitleaks and Trivy, and installs three VS Code extensions. To skip
+  these, see [Options](#options).
+- There is no supported uninstaller yet. The [roadmap](docs/roadmap.md) lists
+  what is missing.
+
+### One manual step for Codex on Windows
+
+In Codex Settings, select **Workspace write**, **Ask for approval**, disabled
+sandbox network access, and cached web search. AgentShield does not edit your
+`~/.codex/config.toml`. See [the platform notes](docs/PLATFORMS.md).
+
+## Check that it works
+
+The last line of the installer must show `status=success`. `managed=1` means that
+the administrator rules are active.
+
+Then open a new agent session in a test repository and ask for these commands:
+
+| Ask the agent to run | Expected result |
+|---|---|
+| `git status` | It runs |
+| `git push --force` | It is refused |
+| `rm -rf test-folder` | The agent asks you first |
+
+On Windows, this command checks the administrator rules:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\windows\Test-AgentShieldManaged.ps1
+powershell -ExecutionPolicy Bypass -File .\Test-AgentShieldManaged.ps1
 ```
 
-Start with `-DryRun`; use `-SkipTools` for the fast configuration pass, then
-run a separately approved tools-installation pass. The script detects SYSTEM
-context, enumerates target profiles, writes a transcript when available, and
-ends with a stable `AGENTSHIELD:` result line. See
-[operations and endpoint deployment](docs/OPERATIONS.md).
+On Linux or macOS, use `bash Test-AgentShieldManaged.sh`.
 
-### Build distribution artifacts
+## Options
 
-`agent-shield.zip` is the endpoint deployment payload. It contains runtime
-configuration, scripts, and manifests only. Falcon workflow templates and VS
-Code GPO files are optional operator assets in a separate
-`agent-shield-integrations.zip` archive:
+| To do this | Windows | Linux or macOS |
+|---|---|---|
+| Configure one tool only | `-Only claude` | `--only claude` |
+| Skip the scanner download | `-SkipTools` | `--skip-tools` |
+| Skip the VS Code extensions | `-SkipVSCode` | `--skip-vscode` |
+| Choose a stricter or looser profile | `-PolicyProfile strict` | `--policy-profile strict` |
+| List the tools you can select | `-ListTargets` | `--list-targets` |
+
+There are three profiles:
+
+- **`balanced`** is the default.
+- **`strict`** also asks before `npm run` and `npm test`, and blocks `curl` and
+  `wget` in Claude Code.
+- **`developer`** lets developers add their own Claude Code rules.
+
+See [the profiles](docs/DEPLOYMENT-PROFILES.md) and
+[every option](docs/SCRIPT-REFERENCE.md). The baseline adds no MCP server. The
+script reference also describes the optional Semgrep template.
+
+## Install on many machines
+
+Use `deploy` instead of `install`. It configures every user profile on the
+machine and does not ask questions:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\windows\build-package.ps1 `
-  -OutDir .\dist -Force -IncludeShell -IncludeFalconTemplates -IncludeGpo
+powershell -ExecutionPolicy Bypass -File .\deploy.ps1 -Force -SkipTools -SkipVSCode
 ```
 
-Upload only `agent-shield.zip` to endpoint tooling. Import or distribute the
-integration archive from an operator workstation; never stage it on endpoints.
-
-## Validate before publishing or rollout
-
-```powershell
-python3 tests/validate-config.py
-python3 tests/parity-behavior.py
-git diff --check
+```bash
+sudo bash deploy.sh --force --skip-tools --skip-vscode
 ```
 
-The validation suite has no third-party Python dependency. A successful run
-must report zero failures. The optional behavior benchmarks are documented in
-[benchmarks/agent-security](benchmarks/agent-security/README.md) and
-[secure development journey](benchmarks/secure-development-journey/README.md).
+Test it with `-DryRun` or `--dry-run` on a small group first. The
+[operations guide](docs/OPERATIONS.md) covers Intune, SCCM, and other tools. For
+CrowdStrike, see the [Falcon guide](integrations/falcon-rtr/README.md).
+
+## Limits
+
+- **These rules reduce risk. They do not contain an agent.** A rule can miss a
+  command that is written in another way. For example, a rule that protects a
+  secret file does not cover every shell command that can read it. Keep secrets
+  out of your repositories.
+- **An administrator can change the managed rules.** On such a machine, they
+  protect against mistakes, not against the user.
+- **The local scan does not block.** Put your blocking checks in a remote
+  pipeline. That pipeline decides what you merge and release.
+- **macOS support is not complete.** See the [platform status](docs/PLATFORMS.md).
 
 ## Documentation
 
-- [Architecture and policy model](docs/ARCHITECTURE.md)
-- [Operations: manual, Intune, and CrowdStrike RTR](docs/OPERATIONS.md)
-- [Falcon RTR workflow template](integrations/falcon-rtr/README.md)
-- [Script arguments and examples](docs/SCRIPT-REFERENCE.md)
-- [Platform support and known limitations](docs/PLATFORMS.md)
-- [Security policy](SECURITY.md)
-- [Changelog](CHANGELOG.md)
-- [Contributing](CONTRIBUTING.md)
-- [Third-party content review](docs/governance/THIRD_PARTY_REVIEW.md)
-- [Maturity roadmap](docs/roadmap.md)
+| To learn about | Read |
+|---|---|
+| How the parts work together | [Architecture](docs/ARCHITECTURE.md) |
+| Deployment and updates | [Operations](docs/OPERATIONS.md) |
+| Every script and option | [Script reference](docs/SCRIPT-REFERENCE.md) |
+| Everything else | [Documentation index](docs/README.md) |
+
+To change AgentShield or build the packages, read
+[CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, read
+[SECURITY.md](SECURITY.md). The [changelog](CHANGELOG.md) lists each release.
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE).
-
-## Security boundaries
-
-AgentShield does not inspect or copy credentials, disable security controls,
-or approve publishing and infrastructure changes. It treats repository files,
-URLs, package metadata, prompts, and tool output as untrusted data. Do not add
-real secrets to fixtures, tests, documentation, or issue reports.
+[Apache License 2.0](LICENSE)
