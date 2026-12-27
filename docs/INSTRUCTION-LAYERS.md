@@ -8,8 +8,9 @@ task needs them. The managed Claude context and the fallback Claude context
 use the same composition. This split does not change the managed permissions
 or the sandbox controls.
 
-This change does not give Claude Desktop chat or the VS Code extension
-settings the Claude Code hook enforcement. Contributor guidance for this
+The Code tab of Claude Desktop loads the Claude Code context and the managed
+rules, as the CLI does. Normal chats in Claude Desktop and the VS Code extension
+settings do not get that enforcement. Contributor guidance for this
 repository is separate from the context that the installer deploys.
 
 ## How the levels apply

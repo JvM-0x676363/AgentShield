@@ -51,8 +51,8 @@ operator workstation; never transfer it to endpoints.
 1. Verify both downloaded ZIPs against the digests in the selected GitHub release.
    For a local build, record both SHA-256 values printed by the builder.
 2. Compare the digest assignment in each packaged apply script with the verified
-   `agent-shield.zip` digest. Published operator ZIPs include both assignments from v1.1.1. Source
-   templates and the v1.1.0 integrations ZIP contain `<AGENTSHIELD_PACKAGE_SHA256>`.
+   `agent-shield.zip` digest. Published operator ZIPs include both assignments.
+   Source templates contain `<AGENTSHIELD_PACKAGE_SHA256>`.
    In those copies, edit only the assignment in each script. The original Unix
    script also uses the placeholder in its validation condition. Leave that
    condition intact. When upgrading, update the Falcon file and both apply

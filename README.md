@@ -1,8 +1,8 @@
 # <img src="docs/assets/agentshield-logo.png" alt="AgentShield" width="440">
 
 AgentShield installs one security baseline for your AI coding agents: Claude
-Code, OpenAI Codex CLI, and Google Antigravity. It works on Windows, Linux,
-macOS, and WSL.
+Code (in the terminal and in Claude Desktop), OpenAI Codex CLI, and Google
+Antigravity. It works on Windows, Linux, macOS, and WSL.
 
 The agent can still do routine work. Rules refuse a forced push, and stop its
 file tools from opening common secret files or editing your shell profile. The
@@ -22,13 +22,14 @@ managed layer. Prompts are shortened and waits are cut. The transcript is
 
 | Tool | What AgentShield adds | Can the developer change it? |
 |---|---|---|
-| Claude Code | Instructions and permission rules | Not the managed rules, without administrator rights |
+| Claude Code: the CLI, and the Code tab of Claude Desktop | Instructions and permission rules | Not the managed rules, without administrator rights |
 | Codex CLI | Instructions, sandbox profiles, and command rules | Not the managed rules, without administrator rights |
 | Antigravity CLI | Instructions and permission rules | Yes. The product has no managed layer |
 | VS Code | Settings and security extensions | Yes, unless you also use the [GPO baseline](integrations/vscode-gpo/README.md) |
 | Git | A pre-commit scan for secrets and insecure configuration (Gitleaks and Trivy) | Yes. The scan reports problems and does not block the commit |
 
-The Antigravity app gets the instructions only. Set its permissions by hand, as
+The rules do not apply to normal chats in Claude Desktop. The Antigravity app
+gets the instructions only. Set its permissions by hand, as
 [its reference](policy/vendor-antigravity.md) explains.
 
 ## Install
@@ -81,6 +82,9 @@ But you, or an agent, can then edit those rules.
 - It sets the global Git options `core.hooksPath` and `init.templateDir`. If you
   already use a global `core.hooksPath`, write down its value first. Git then
   stops running the hooks in each repository's `.git/hooks` folder.
+- On Windows, Claude Desktop turns off its WSL sessions when it finds the
+  administrator rules. [The platform notes](docs/PLATFORMS.md#claude-desktop)
+  explain how to turn them on.
 - It downloads Gitleaks and Trivy, and installs three VS Code extensions. To skip
   these, see [Options](#options).
 - There is no supported uninstaller yet. The [roadmap](docs/roadmap.md) lists

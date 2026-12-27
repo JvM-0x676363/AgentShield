@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- The README is shorter and starts with the install steps, the checks, and the
+  changes on your machine. It now says that the installer sets the global Git
+  `core.hooksPath`, and that there is no supported uninstaller.
+- Documentation: the Code tab of Claude Desktop uses the same instructions and
+  managed rules as the Claude Code CLI; the README said that it had no managed
+  enforcement. On Windows, the managed file also makes Claude Desktop turn off
+  its WSL sessions; `docs/PLATFORMS.md` explains how to turn them on.
+
 ## 1.3.9 - 2026-12-27
 
 Upgrade note: on Linux and macOS, do not use the ZIP of v1.0.3, v1.0.4, or
@@ -23,9 +31,6 @@ v1.3.0 to v1.3.8. Install from this release.
 - Documentation: the README shows the gates in a short GIF, made from real
   Claude Code sessions. `docs/assets/render_gates_gif.py` draws it from the
   transcript in `docs/assets/gates-demo.json`.
-- The README is shorter and starts with the install steps, the checks, and the
-  changes on your machine. It now says that the installer sets the global Git
-  `core.hooksPath`, and that there is no supported uninstaller.
 - Documentation review: removed the finished localization checklist and two
   redirect stubs, corrected the profile evidence status, merged the two Intune
   sections, and added the fixes since v1.3.5 to the decision record.
