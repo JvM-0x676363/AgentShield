@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+Upgrade note: on Linux and macOS, do not use the ZIP of v1.3.0 to v1.3.8.
+Install from this release.
+
+- **Fixed: the release ZIP did not install on Linux.** Windows PowerShell 5.1
+  stored names such as `lib\apply_targets.py`, which Linux extracts as one file
+  with no `lib` folder. The installer then stopped with `File not found`. This
+  also affects the Falcon deployment to Linux. Confirmed in v1.3.0, v1.3.7, and
+  v1.3.8; v1.1.1 is correct. The build now writes each name with `/`.
+- CI builds the packages on Windows, and on Ubuntu and macOS, and runs the
+  installer from the extracted ZIP. `tests/package-layout.py` also checks the
+  entry names, the manifest hashes, and the hash in the Falcon scripts.
+
 - Documentation: the README shows the gates in a short GIF, made from real
   Claude Code sessions. `docs/assets/render_gates_gif.py` draws it from the
   transcript in `docs/assets/gates-demo.json`.

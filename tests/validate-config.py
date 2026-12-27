@@ -2939,6 +2939,18 @@ section("10. Packaging -- build-package covers what deploy requires")
 # deploy's $required and omitted from build-package's $Files. The zip was generated
 # with no error and every deployment from it failed.
 deploy_req = ps_array(read("deploy.ps1"), "required")
+# Compress-Archive in PowerShell 5.1 writes "\\" in entry names, so the released
+# ZIP did not install on Linux. The build names each entry itself, and CI
+# installs from the built ZIP.
+_build = re.sub(r"(?m)^\s*#.*$", "", read("build-package.ps1"))
+check("Compress-Archive" not in _build and '.Replace("\\", "/")' in _build
+      and re.search(r"^\s+Write-PackageZip -Staging", _build, re.M),
+      "build-package writes ZIP entry names with /")
+_ci = read(".github/workflows/validate.yml")
+check("run: python tests\\package-layout.py dist --install" in _ci
+      and "run: python3 tests/package-layout.py dist --install" in _ci,
+      "CI installs from the built ZIP on Windows and Unix")
+
 pkg_files = ps_array(read("build-package.ps1"), "Files")
 if check(deploy_req is not None and pkg_files is not None,
          "able to parse \\$required and \\$Files"):

@@ -38,6 +38,9 @@ jobs:
       - name: Build release artifacts
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File .\scripts\windows\build-package.ps1 -OutDir .\dist -Force -IncludeShell -IncludeFalconTemplates -IncludeGpo
+      - name: Test the packages and install from the ZIP
+        shell: pwsh
+        run: python tests\package-layout.py dist --install
 
   windows-behavior:
     name: Windows behavior tests
@@ -101,6 +104,12 @@ jobs:
       - name: Dry-run the fleet deployment
         shell: bash
         run: sudo bash scripts/unix/deploy.sh --dry-run --force --skip-tools --skip-vscode
+      - name: Build the packages with PowerShell 7
+        shell: bash
+        run: pwsh -NoProfile -File scripts/windows/build-package.ps1 -OutDir dist -Force -IncludeShell -IncludeFalconTemplates -IncludeGpo
+      - name: Test the packages and install from the ZIP
+        shell: bash
+        run: python3 tests/package-layout.py dist --install
       - name: Test the native hook prototype
         if: runner.os == 'Linux'
         shell: bash

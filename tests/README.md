@@ -46,6 +46,17 @@ existing configuration or credential material.
 remote responder. `--output-mode Quiet` emits only the final result. The
 legacy `--quiet` option remains a compact console view.
 
+## Release packages
+
+After a build, check the archives and run the installer from the extracted ZIP:
+
+```bash
+python3 tests/package-layout.py dist --install
+```
+
+Run it on Linux too when the build changes. An archive with backslash names
+installs on Windows and fails on Linux.
+
 ## Local scanner baseline
 
 `agent-shield-scan` is the shared engine used by the audit-only Git hook. It

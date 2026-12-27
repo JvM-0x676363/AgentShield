@@ -47,6 +47,7 @@ python tests/rollback-created-file.py                      # Unix/WSL rollback r
 powershell -NoProfile -File tests/rollback-windows.ps1     # Windows rollback; uses tmp/
 powershell -NoProfile -File tests/detector-codex-requirements.ps1  # detector: Codex template fragment and profile marker
 python tests/mcp-template-selection.py
+python tests/package-layout.py dist --install              # built ZIPs: names, hashes, dry-run from the ZIP
 python tests/scanner-staged-iac.py                         # staged Trivy scope; needs git + trivy
 cd hooks/claude/native && go test ./...                    # native hook prototype
 bash tests/simulate-all.sh                                 # Tier 2: drives real agent CLIs, needs model credentials
