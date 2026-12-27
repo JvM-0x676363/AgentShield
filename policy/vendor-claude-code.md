@@ -99,11 +99,13 @@ Claude Code then needs Git Bash to run commands. Do not use these alternatives:
 
 A shell that starts from Bash is the same kind of gap: in auto mode,
 `powershell -Command "Remove-Item ..."`, `pwsh -Command`, `cmd //c "rd ..."`,
-and `bash -c 'rm -rf ...'` ran without a prompt. So `ask` names `powershell`,
-`pwsh` and `cmd`, with and without `.exe`, and `bash -c`, `bash -lc` and
-`sh -c`. A script run with `powershell -File` prompts too. On Debian with
-2.1.337, a full path to the program and `env bash -c` also asked. Other letter
-case does not match: `PowerShell.exe -Command` ran.
+and `bash -c 'rm -rf ...'` ran without a prompt. So `ask` holds `powershell*`,
+`pwsh*`, `cmd*`, `bash -*c *` and `sh -*c *`. The rules use `*`, not regular
+expressions, and letter case counts, so the usual spellings are listed too. A
+mixed form such as `PoWerShell` does not match. A script run with
+`powershell -File` prompts; `bash ./script.sh` does not. On Debian with 2.1.337,
+a full path to the program and `env bash -c` also asked, although the docs say
+that a rule does not match them.
 
 Telemetry is off: managed settings set `env.DISABLE_TELEMETRY` and
 `env.DISABLE_ERROR_REPORTING` to `1`, and a managed key wins over the same key

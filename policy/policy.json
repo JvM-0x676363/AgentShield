@@ -117,15 +117,16 @@
         "kubectl"
       ],
       "claude_nested_shells": [
-        "powershell",
-        "powershell.exe",
-        "pwsh",
-        "pwsh.exe",
-        "cmd",
-        "cmd.exe",
-        "bash -c",
-        "bash -lc",
-        "sh -c"
+        "powershell*",
+        "PowerShell*",
+        "Powershell*",
+        "POWERSHELL*",
+        "pwsh*",
+        "PWSH*",
+        "cmd*",
+        "CMD*",
+        "bash -*c *",
+        "sh -*c *"
       ]
     },
     "allow_scanners": {

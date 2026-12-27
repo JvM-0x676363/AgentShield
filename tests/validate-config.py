@@ -889,7 +889,7 @@ for _mid in ("claude-code", "claude-managed"):
     _missing = ["Bash(%s:*)" % c for c in _confirm_cmds if "Bash(%s:*)" % c not in _pp.get("ask", [])]
     check(not _missing, "  %s: asks before a recursive forced delete" % _mid, _missing or "")
     # A shell started from Bash hides the inner command from every Bash() rule.
-    _missing = [r for r in ("Bash(%s:*)" % c for c in
+    _missing = [r for r in ("Bash(%s)" % c for c in
                             intents["confirm_interpreters_and_infra"]["claude_nested_shells"])
                 if r not in _pp.get("ask", [])]
     check(not _missing, "  %s: asks before another shell runs a command" % _mid, _missing or "")
