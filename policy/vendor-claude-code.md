@@ -124,8 +124,10 @@ that is not installed has no effect. Know these limits:
 - Text sent to a running `fastsh` session, and the command tool of any other MCP
   server, have no rule.
 
-The rules were tested with a server that uses the same tool names and runs
-nothing, not with Claude Desktop.
+On Windows with 2.1.353 and the managed rules installed, the real `fastsh`
+server asked before `rm -rf` through `run`, `run_batch`, and `session`, and ran
+`git status` without a prompt. The `terminal` rules were tested only with a
+server that uses the same tool name and runs nothing, not with Claude Desktop.
 
 Telemetry is off: managed settings set `env.DISABLE_TELEMETRY` and
 `env.DISABLE_ERROR_REPORTING` to `1`, and a managed key wins over the same key

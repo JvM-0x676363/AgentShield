@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.11 - 2026-12-27
+
+Upgrade note: Claude Code and Antigravity ask more often. If you use the
+`fastsh` MCP server, each `run_batch` call with `jobs` asks. Antigravity asks
+before it runs a `.ps1` script. Update Claude Code to 2.1.352 or later; older
+versions ignore the MCP rules.
+
 - **Security: Claude Code now asks before an MCP tool runs a destructive or
   publishing command.** `Bash()` rules do not reach MCP tools: in auto mode, an
   `rm -rf` through the `fastsh` server ran without a prompt. The new rules cover
