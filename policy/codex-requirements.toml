@@ -140,6 +140,7 @@ prefix_rules = [
   { pattern = [{ token = "docker" }], decision = "prompt", justification = "Container execution." },
   { pattern = [{ token = "python" }], decision = "prompt", justification = "Arbitrary code execution." },
   { pattern = [{ token = "python3" }], decision = "prompt", justification = "Arbitrary code execution." },
+  { pattern = [{ any_of = ["bash", "sh"] }, { token = "-c" }], decision = "prompt", justification = "The rules do not read a command inside a nested shell." },
   { pattern = [{ token = "node" }], decision = "prompt", justification = "Arbitrary code execution." },
   { pattern = [{ token = "npx" }], decision = "prompt", justification = "Downloads and executes an arbitrary package." },
   { pattern = [{ token = "npm" }, { any_of = ["install", "update"] }], decision = "prompt", justification = "Resolves dependencies and executes package hooks." },

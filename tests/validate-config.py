@@ -939,6 +939,21 @@ if tomllib:
                             or _flag in r["pattern"][1].get("any_of", []))
                        for r in _rules)
             check(_hit, "  %s: prompts before '%s'" % (_rel, _cmd))
+        for _cmd in intents["confirm_interpreters_and_infra"]["codex_nested_shells"]:
+            _want = _cmd.split()
+            _hit = any(r.get("decision") in ("prompt", "forbidden")
+                       and len(r.get("pattern", [])) == len(_want)
+                       and all(t.get("token") == w or w in t.get("any_of", [])
+                               for t, w in zip(r["pattern"], _want))
+                       for r in _rules)
+            check(_hit, "  %s: prompts before '%s'" % (_rel, _cmd))
+        # Codex runs every command as `/bin/bash -lc`. A rule for -lc would ask
+        # for each line with a redirect, a variable or a glob.
+        _wrapper = [r for r in _rules if len(r.get("pattern", [])) > 1
+                    and any("-lc" == t.get("token") or "-lc" in t.get("any_of", [])
+                            for t in r["pattern"][1:2])]
+        check(not _wrapper, "  %s: no rule matches the '-lc' wrapper of Codex" % _rel,
+              _wrapper or "")
 
 # Telemetry: Claude Code reads DISABLE_* from env; the managed copy wins over
 # user settings. Codex reads analytics/feedback from managed_config.toml on

@@ -135,6 +135,10 @@
         "bash -c",
         "bash -lc",
         "sh -c"
+      ],
+      "codex_nested_shells": [
+        "bash -c",
+        "sh -c"
       ]
     },
     "confirm_mcp_shell_commands": {
