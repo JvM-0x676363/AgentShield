@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Install with one command.** Each release now has `get.ps1` and `get.sh`. They
+  download the ZIP of that release, compare its SHA-256, and run the installer. The
+  README has the commands for Windows, Linux, and macOS.
+
 ## 1.3.12 - 2026-12-27
 
 Upgrade note: Codex asks before it runs `bash -c` or `sh -c`. The rules still miss

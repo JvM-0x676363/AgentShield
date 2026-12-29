@@ -127,6 +127,9 @@ if ($IncludeGpo) {
     $IntegrationFiles += "integrations/vscode-gpo/README.md"
 }
 
+# Published beside the archives. Each one downloads agent-shield.zip and runs it.
+$BootstrapFiles = @("scripts/windows/get.ps1", "scripts/unix/get.sh")
+
 function Get-PackageRelativePath {
     param([string]$RelativePath)
     switch ($RelativePath) {
@@ -168,7 +171,7 @@ $errors = @()
 # =============================================================================
 Sec "Validation"
 
-foreach ($rel in ($Files + $IntegrationFiles)) {
+foreach ($rel in ($Files + $IntegrationFiles + $BootstrapFiles)) {
     $full = Join-Path $RepoRoot ($rel -replace '/', '\')
     if (-not (Test-Path $full)) {
         $errors += "missing: $rel"
@@ -316,6 +319,24 @@ function New-AgentShieldArchive {
 $deploymentArchive = New-AgentShieldArchive -PackageFiles $Files -ArchiveName $Name
 Info "  deployment: $($deploymentArchive.Path)"
 Info "  $($deploymentArchive.SizeKb) KB | SHA256 $($deploymentArchive.Hash)"
+
+$changelog = [IO.File]::ReadAllText((Join-Path $RepoRoot "CHANGELOG.md"))
+$versionMatch = [regex]::Match($changelog, '(?m)^## (\d+\.\d+\.\d+) - ')
+if (-not $versionMatch.Success) { throw "CHANGELOG.md has no released version" }
+$releaseVersion = $versionMatch.Groups[1].Value
+foreach ($rel in $BootstrapFiles) {
+    $scriptText = [IO.File]::ReadAllText((Join-Path $RepoRoot $rel))
+    foreach ($pair in @(@('<AGENTSHIELD_VERSION>', $releaseVersion),
+                        @('<AGENTSHIELD_PACKAGE_SHA256>', $deploymentArchive.Hash))) {
+        if ($scriptText.IndexOf($pair[0]) -lt 0 -or $scriptText.IndexOf($pair[0]) -ne $scriptText.LastIndexOf($pair[0])) {
+            throw "Cannot set $($pair[0]) in $rel"
+        }
+        $scriptText = $scriptText.Replace($pair[0], $pair[1])
+    }
+    $bootstrapPath = Join-Path (Resolve-Path $OutDir).Path (Split-Path $rel -Leaf)
+    [IO.File]::WriteAllText($bootstrapPath, $scriptText, [Text.UTF8Encoding]::new($false))
+    Info "  remote install: $bootstrapPath (v$releaseVersion) | SHA256 $(Get-Sha256Hex $bootstrapPath)"
+}
 
 if ($IntegrationFiles.Count -gt 0) {
     $integrationArchive = New-AgentShieldArchive -PackageFiles $IntegrationFiles -ArchiveName "$Name-integrations" -DeploymentHash $deploymentArchive.Hash
