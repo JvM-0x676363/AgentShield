@@ -242,8 +242,11 @@ if (@($Only | Where-Object { $claudeSelectors -contains $_ }).Count -gt 0) {
 # requirements.toml permits only elevated Windows sandbox.
 $codexSelectors = @("all", "codex", "codex-user", "codex-managed", "managed")
 $codexRequested = @($Only | Where-Object { $codexSelectors -contains $_ }).Count -gt 0
-if ($AdminApplied -and $codexRequested) {
+if ($codexRequested) {
     . (Join-Path $ScriptDir "lib\CodexSandboxProfile.ps1")
+    Write-CodexVersionNotice
+}
+if ($AdminApplied -and $codexRequested) {
     $currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     Initialize-CodexElevatedSandbox -TargetUser $currentIdentity -TargetHome $env:USERPROFILE -DryRun ([bool]$DryRun) | Out-Null
 }

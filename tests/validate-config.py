@@ -536,7 +536,9 @@ check("sandbox setup --elevated" in _sandbox_helper and "--codex-home" in _sandb
 check("Resolve-CodexExecutableForProfile" in _sandbox_helper and
       "AppData\\Local\\OpenAI\\Codex\\bin" in _sandbox_helper,
       "Codex helper resolves executable inside target profile")
-check("Get-Command \"codex" not in _sandbox_helper and "PATH administrativo" not in _sandbox_helper,
+_setup_code = "".join(part for part in _sandbox_helper.split("function ")
+                      if part.startswith(("Resolve-CodexExecutableForProfile", "Initialize-CodexElevatedSandbox")))
+check("Resolve-CodexExecutableForProfile" in _setup_code and "Get-Command" not in _setup_code and "PATH administrativo" not in _sandbox_helper,
       "Codex helper does not use shared administrative PATH")
 check(os.path.isfile(os.path.join(ROOT, "docs", "WINDOWS-SANDBOX.md")),
       "Windows sandbox tracking record exists")
@@ -2973,6 +2975,15 @@ check('warn(f"PARTIAL INSTALLATION -- not selected: {\', \'.join(missing)}")' in
 check(re.search(r"\$missing = @\(\$omitted \| Where-Object \{ -not \$_\.optional_template \}", read("lib/ApplyTargets.ps1"))
       and 'not selected: $(($missing |' in read("lib/ApplyTargets.ps1"),
       "  ApplyTargets.ps1: optional templates do not cause PARTIAL INSTALLATION")
+# Codex Desktop owns the accounts: the setup helper always refuses, so ask first.
+_init = _csp[_csp.find("function Initialize-CodexElevatedSandbox"):]
+check(0 <= _init.find("Get-CodexSandboxOwner -Record (Read-CodexSandboxRecord)") < _init.find("sandbox setup --elevated")
+      and _init.count('Set-CodexSandboxState "desktop"') == 1,
+      "  CodexSandboxProfile.ps1: skips the setup when Codex Desktop owns the sandbox")
+check(re.search(r"(?m)^    Write-CodexVersionNotice\s*$", read("scripts/windows/install.ps1"))
+      and '-lt [version]"0.167.0"' in _csp and "use 0.167.0 or later" in read("policy/vendor-codex-cli.md"),
+      "  install.ps1: warns about a Codex CLI older than the documented minimum")
+check("`desktop`" in _operations, "  OPERATIONS.md: documents codex_sandbox=desktop")
 check("codex_sandbox" in _operations, "  OPERATIONS.md: documents codex_sandbox")
 check(re.search(r"(?m)^\s*Write-WslSessionNotice\s*$", read("scripts/windows/install.ps1")),
       "  install.ps1: warns about the Claude Desktop WSL sessions")

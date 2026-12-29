@@ -14,6 +14,12 @@ All notable changes to this project are documented here.
   sessions.
 - **The result shows a failed Codex sandbox setup.** On Windows, the last line and
   the JSON result have `codex_sandbox`.
+- **Fix: the Codex sandbox setup failed next to Codex Desktop.** Codex Desktop
+  manages the sandbox itself and refuses another setup. The installer now skips the
+  setup and reports `codex_sandbox=desktop`.
+- **Codex on Windows needs 0.167.0 or later.** An older CLI does not start with our
+  rules when a protected folder such as `~/.gem` does not exist (`0x80070003`). The
+  installer now warns about it.
 
 ## 1.3.13 - 2026-12-29
 
