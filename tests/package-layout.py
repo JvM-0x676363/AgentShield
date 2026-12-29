@@ -1,4 +1,5 @@
-"""Checks the built ZIP archives and, with --install, dry-runs the installer from one.
+"""Checks the built ZIP archives and, with --install, dry-runs the installer from one
+and from the get.sh or get.ps1 file beside it.
 
 Usage: python tests/package-layout.py <dist folder> [--install]
 Build first with scripts/windows/build-package.ps1 -IncludeShell -IncludeFalconTemplates.
@@ -9,11 +10,13 @@ backslash gave a ZIP that installed on Windows and not on Linux.
 import hashlib
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import zipfile
 
+ROOT = Path(__file__).resolve().parents[1]
 APPLY_SCRIPTS = ("AgentShield-Apply-Windows.ps1", "AgentShield-Apply-Unix.sh")
 failures = 0
 
@@ -69,6 +72,76 @@ def check_install(package):
               "" if good else "rc=%d %s" % (run.returncode, (run.stdout + run.stderr)[-400:]))
 
 
+def run_get(package, script, folder, *arguments):
+    """Runs get.sh or get.ps1 with a downloader that copies `package`. No network."""
+    folder = Path(folder)
+    temp = folder / "temp"
+    temp.mkdir()
+    env = dict(os.environ, AS_TEST_PACKAGE=str(package), AS_TEST_LOG=str(folder / "url.txt"),
+               TMPDIR=str(temp), TEMP=str(temp), TMP=str(temp))
+    options = dict(env=env, cwd=str(folder), capture_output=True, timeout=120)
+    if script.suffix == ".sh":
+        stub = folder / "bin" / "curl"
+        stub.parent.mkdir()
+        stub.write_text('#!/bin/sh\nfor a; do last=$a; [ "$prev" = -o ] && out=$a; prev=$a; done\n'
+                        'echo "$last" > "$AS_TEST_LOG"\ncp "$AS_TEST_PACKAGE" "$out"\n', newline="\n")
+        stub.chmod(0o755)
+        env["PATH"] = str(stub.parent) + os.pathsep + env["PATH"]
+        run = subprocess.run(["bash", "-s", "--"] + list(arguments), input=script.read_bytes(), **options)
+    else:
+        wrapper = folder / "run.ps1"
+        wrapper.write_text(
+            "function Invoke-WebRequest { param($Uri, $OutFile, [switch]$UseBasicParsing)\n"
+            "  [IO.File]::WriteAllText($env:AS_TEST_LOG, $Uri); [IO.File]::Copy($env:AS_TEST_PACKAGE, $OutFile) }\n"
+            "$code = [IO.File]::ReadAllText('%s')\n"
+            "try { & ([scriptblock]::Create($code)) %s } catch { Write-Host $_; exit 1 }\n"
+            % (str(script).replace("'", "''"), " ".join(arguments)))
+        run = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(wrapper)],
+                             **options)
+    output = (run.stdout + run.stderr).decode("utf-8", "replace")
+    log = folder / "url.txt"
+    url = log.read_text().strip() if log.exists() else ""
+    return run.returncode, output, url, [p.name for p in temp.iterdir() if p.name.startswith("agentshield")]
+
+
+def check_get(dist, package):
+    digest = hashlib.sha256(package.read_bytes()).hexdigest()
+    version = re.search(r"(?m)^## (\d+\.\d+\.\d+) - ", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")).group(1)
+    for name in ("get.sh", "get.ps1"):
+        text = (dist / name).read_text(encoding="utf-8") if (dist / name).exists() else ""
+        check("'%s'" % digest in text and "'%s'" % version in text and "<AGENTSHIELD_" not in text,
+              "%s holds version %s and the hash of %s" % (name, version, package.name))
+    windows = os.name == "nt"
+    script = dist / ("get.ps1" if windows else "get.sh")
+    preview = ["-DryRun", "-SkipTools", "-SkipVSCode", "-Only", "claude,codex"] if windows else \
+        ["--dry-run", "--skip-tools", "--skip-vscode", "--only", "claude,codex"]
+    with tempfile.TemporaryDirectory() as folder:
+        code, output, url, left = run_get(package, script, folder, *preview)
+        good = code == 0 and "status=success" in output and "dry_run=1" in output
+        check(good, "%s verifies the package and passes the options to the installer" % script.name,
+              "" if good else "rc=%d %s" % (code, output[-400:]))
+        check(url.endswith("/releases/download/v%s/agent-shield.zip" % version) and url.startswith("https://github.com/"),
+              "%s downloads the package of its own version" % script.name, url)
+        check(not left, "%s removes its temporary folder" % script.name, left or "")
+    with tempfile.TemporaryDirectory() as folder:
+        changed = Path(folder) / "changed.zip"
+        changed.write_bytes(package.read_bytes() + b"x")
+        code, output, _, left = run_get(changed, script, folder, *preview)
+        check(code != 0 and "SHA-256 does not match" in output and "AGENTSHIELD: RESULT" not in output and not left,
+              "%s refuses a changed package and runs nothing" % script.name)
+    with tempfile.TemporaryDirectory() as folder:
+        source = ROOT / ("scripts/windows/get.ps1" if windows else "scripts/unix/get.sh")
+        code, output, url, _ = run_get(package, source, folder, *preview)
+        check(code != 0 and "no release data" in output and not url,
+              "the repository copy of %s refuses to run" % script.name)
+    if not windows:
+        with tempfile.TemporaryDirectory() as folder:
+            half = Path(folder) / "half.sh"
+            half.write_bytes(script.read_bytes().rsplit(b'main "$@"', 1)[0])
+            _, _, url, _ = run_get(package, half, folder, *preview)
+            check(not url, "a get.sh that stops halfway runs nothing")
+
+
 def main():
     dist = Path(sys.argv[1])
     package, integrations = dist / "agent-shield.zip", dist / "agent-shield-integrations.zip"
@@ -77,6 +150,7 @@ def main():
     check_embedded_hash(package, integrations)
     if "--install" in sys.argv[2:]:
         check_install(package)
+        check_get(dist.resolve(), package.resolve())
     print("PACKAGE-LAYOUT: DONE fail=%d" % failures)
     return 1 if failures else 0
 

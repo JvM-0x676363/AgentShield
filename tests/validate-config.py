@@ -1861,7 +1861,8 @@ for rel in ("build-package.ps1", "install.ps1", "deploy.ps1", "lib/ApplyTargets.
 if shutil.which("powershell") or shutil.which("pwsh"):
     shell = shutil.which("pwsh") or shutil.which("powershell")
     for ps_file in ("lib/ApplyTargets.ps1", "lib/CodexSandboxProfile.ps1", "install.ps1", "deploy.ps1",
-                    "build-package.ps1", "Test-AgentShieldManaged.ps1", "agent-shield-scan.ps1"):
+                    "build-package.ps1", "Test-AgentShieldManaged.ps1", "agent-shield-scan.ps1",
+                    "scripts/windows/get.ps1"):
         full = os.path.join(ROOT, repo_rel(ps_file))
         if not os.path.isfile(full):
             continue
@@ -3006,6 +3007,18 @@ check("Compress-Archive" not in _build
       and '$entry = $name.Replace("\\", "/")' in _build and "(Join-Path $Staging $name), $entry," in _build
       and re.search(r"^\s+Write-PackageZip -Staging", _build, re.M),
       "build-package writes ZIP entry names with /")
+# The one-line install runs what it downloads, so it must check the hash first.
+for _rel, _verify, _launch in (
+        ("scripts/unix/get.sh", '[[ "$actual" == "$EXPECTED_PACKAGE_SHA256" ]]', 'bash "$WORK_DIR/package/install.sh"'),
+        ("scripts/windows/get.ps1", "if ($actual -cne $expectedSha256)", '(Join-Path $package "install.ps1") @forward')):
+    _get = re.sub(r"(?m)^\s*#.*$", "", read(_rel))
+    check(0 <= _get.find(_verify) < _get.find(_launch), "%s checks the hash before it runs the installer" % _rel)
+    check(_get.count("<AGENTSHIELD_PACKAGE_SHA256>") == 1 and _get.count("<AGENTSHIELD_VERSION>") == 1,
+          "%s has one marker for the hash and one for the version" % _rel)
+check(not re.search(r"(?m)^\s*exit\b|;\s*exit\b", _get), "get.ps1 never closes the window that runs it")
+for _cmd in ("releases/latest/download/get.ps1 | iex", "releases/latest/download/get.sh | sudo bash"):
+    check(_cmd in read("README.md"), "README shows the one-line install '%s'" % _cmd)
+
 _ci = read(".github/workflows/validate.yml")
 check("run: python tests\\package-layout.py dist --install" in _ci
       and "run: python3 tests/package-layout.py dist --install" in _ci,

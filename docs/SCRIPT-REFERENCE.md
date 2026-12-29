@@ -17,6 +17,13 @@ entrypoints to its root for MDM and RTR execution.
 | `scripts/windows/Test-AgentShieldManaged.ps1` | Windows | Machine managed controls | Intune, MDM or RTR validates the Windows managed layer without Python or user profiles. |
 | `scripts/unix/Test-AgentShieldManaged.sh` | Linux/macOS | Machine managed controls | MDM or RTR validates the Unix managed layer without inspecting user profiles. |
 
+`scripts/windows/get.ps1` and `scripts/unix/get.sh` are the one-line install. The
+build writes them beside the ZIP with the version and the SHA-256 of that ZIP; the
+copies in the repository refuse to run. They download `agent-shield.zip` of their
+own version over HTTPS, compare the hash, run `install` with your arguments, and
+delete the temporary folder. Attach both files to each release: the README commands
+use `releases/latest/download/`.
+
 Do not use `install.ps1` from SYSTEM. Use `deploy.ps1 -Force` for SYSTEM,
 Intune, Falcon RTR, and other non-interactive Windows sessions.
 
@@ -25,7 +32,8 @@ Intune, Falcon RTR, and other non-interactive Windows sessions.
 `build-package.ps1` always creates `agent-shield.zip`, the endpoint deployment
 payload. Optional integration flags produce a second archive named
 `agent-shield-integrations.zip`; it is for operator-side import or distribution,
-not endpoint staging.
+not endpoint staging. Each build also writes `get.ps1` and `get.sh`. Their version
+is the first released version in `CHANGELOG.md`.
 
 | Switch | Archive | Contents |
 |---|---|---|

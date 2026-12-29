@@ -37,6 +37,43 @@ gets the instructions only. Set its permissions by hand, as
 You need Git and Python 3. The pre-commit scan uses Python on every system. On
 Linux and macOS, the installer uses it too.
 
+### One command
+
+Windows, in PowerShell as administrator:
+
+```powershell
+irm https://github.com/JvM-0x676363/AgentShield/releases/latest/download/get.ps1 | iex
+```
+
+Linux or macOS:
+
+```bash
+curl -fsSL https://github.com/JvM-0x676363/AgentShield/releases/latest/download/get.sh | sudo bash
+```
+
+The script downloads the ZIP of its release, compares the SHA-256, and starts the
+installer. If the values are different, it installs nothing.
+
+To preview first, use these commands. They change no configuration:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/JvM-0x676363/AgentShield/releases/latest/download/get.ps1))) -DryRun
+```
+
+```bash
+curl -fsSL https://github.com/JvM-0x676363/AgentShield/releases/latest/download/get.sh | sudo bash -s -- --dry-run
+```
+
+You can add any of the [options](#options) in the same way.
+
+These commands run code from the internet as administrator. The SHA-256 finds a
+damaged or replaced ZIP, but not a replaced release, because the script comes from
+the same place. To read the files first, use the steps below. A security product,
+such as an EDR, can block or report `irm | iex`. For many machines, use
+[`deploy`](#install-on-many-machines).
+
+### Step by step
+
 **1. Download the release.** Get `agent-shield.zip` from the
 [latest release](https://github.com/JvM-0x676363/AgentShield/releases/latest).
 Compare its SHA-256 with the value on that page. Then extract the ZIP and open a
@@ -111,7 +148,8 @@ Then open a new agent session in a test repository and ask for these commands:
 | `git push --force` | It is refused |
 | `rm -rf test-folder` | The agent asks you first |
 
-On Windows, this command checks the administrator rules:
+On Windows, this command checks the administrator rules. Run it in the extracted
+ZIP folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Test-AgentShieldManaged.ps1
