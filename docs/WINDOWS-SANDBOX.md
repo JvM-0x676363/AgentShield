@@ -11,6 +11,17 @@ Do not downgrade to `unelevated`, disable sandboxing, or run Codex Desktop
 permanently as administrator to bypass the issue. Those workarounds reduce the
 isolation required by this baseline.
 
+## Known causes (December 2026)
+
+| Symptom | Cause | Action |
+|---|---|---|
+| `CreateProcessSecurityEnvironment failed (HRESULT = 0x80070003)` | The Codex CLI is older than 0.167.0, and the parent folder of a denied path, for example `~/.gem`, does not exist. | Update the Codex CLI. |
+| `orchestrator_helper_exit_nonzero`, helper status 1, during `codex sandbox setup --elevated` | Codex Desktop owns the sandbox accounts, so the helper refuses the setup. | None when it is the Desktop of the same profile. The installer reports `codex_sandbox=desktop`. |
+
+The first cause was reproduced on one PC. The second comes from the registry of that
+PC and the Codex source; the helper does not show its message. Other
+`0x8007....` codes have other causes.
+
 ## Windows CLI pilot results (November 2026)
 
 Two endpoints ran Codex CLI 0.172.0 with the managed `security_workspace`

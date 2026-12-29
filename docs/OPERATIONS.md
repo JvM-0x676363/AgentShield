@@ -145,7 +145,8 @@ The installer leaves those binaries in place. The list is empty when every
 version matches, and also when `--skip-tools` / `-SkipTools` skipped the
 check or a Windows run had no administrator rights. On Windows, the result of both
 runners also has `codex_sandbox`, the outcome of the elevated Codex sandbox setup:
-`ready`, `pending` (no Codex binary in the profile), `failed`, or `not_run`. A
+`ready`, `desktop` (Codex Desktop manages the sandbox, so no setup is needed),
+`pending` (no Codex binary in the profile), `failed`, or `not_run`. A
 `deploy` reports the worst profile. The value does not change `status`, because the
 rules are installed, but Codex may not start after `failed`. Treat `status=failed`, a
 non-zero exit code, `managed=false`, or

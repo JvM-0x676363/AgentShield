@@ -23,9 +23,9 @@ profile. This deployment puts deny globs under `:workspace_roots`; the Windows
 payload also lists exact credential-store paths for direct file tools. On
 Linux/macOS, `:workspace` already excludes `HOME`; repeating those paths makes
 Bubblewrap mount outside its new root and prevents startup. The filesystem rule
-is additional, not a substitute for the sandbox: on native Windows shell
-subprocess reads do not use it. Network-off sandboxing and approval rules
-therefore remain necessary.
+is additional, not a substitute for the sandbox. With MXC, the rule also stops a
+shell command: `type fake.kdbx` in the workspace got "access denied". The
+`elevated` backend was not tested for this.
 
 On Windows MXC, deny patterns containing `**` are expanded before sandbox
 startup. `glob_scan_max_depth = 4` therefore lives inside both managed profiles,
@@ -62,13 +62,18 @@ registers it with `codex mcp add semgrep -- semgrep mcp`.
 Codex 0.138.0+ is mandatory in this deployment. Permission profiles are the
 current interface; `security_workspace` is the default and raw built-in
 profiles are intentionally unavailable, so the filesystem denials cannot be
-skipped by changing profile. Legacy `sandbox_mode` and `allowed_sandbox_modes`
+skipped by changing profile. **On native Windows, use 0.167.0 or later** (see
+"Windows fallback" below). Legacy `sandbox_mode` and `allowed_sandbox_modes`
 are intentionally absent so an older client cannot be mistaken for supported.
 
 ### Windows fallback in this deployment
 
-The managed policy prefers MXC. This endpoint previously returned
-`CreateProcessSecurityEnvironment` (`0x80070003`) during MXC startup.
+The managed policy prefers MXC. Before 0.167.0, MXC does not start when the parent
+folder of a denied path does not exist: `CreateProcessSecurityEnvironment failed
+(0x80070003)`. On 29 December 2026, 0.166.0 failed on a PC without `~/.gem`, and
+started after that folder existed. Codex 0.167.0 and later create each missing
+folder, with an empty `.chatgptcreated` file in it. The installer warns about an
+older `codex` on `PATH`; `deploy.ps1` does not check the version.
 The policy permits only the `elevated` legacy fallback because
 it preserves filesystem boundaries and stronger network isolation than
 `unelevated`.
@@ -78,7 +83,11 @@ home. On Windows, `install.ps1` and `deploy.ps1` do this after successfully
 applying the managed Codex target, using `codex sandbox setup --elevated --user
 <IDENTITY> --codex-home <CODEX_HOME>`. If the Codex binary is not available in
 the administrative PATH, they leave a visible pending warning so the package
-can be reapplied after installation. The setup needs elevation; the developer's
+can be reapplied after installation. When Codex Desktop has registered the sandbox
+accounts as its own (`HKLM\SOFTWARE\OpenAI\Codex\WindowsSandboxService\RegisteredCore`
+with a `runtime`), Codex refuses this setup, also in 0.180.0. The scripts then skip
+it and report `desktop`. If the Desktop of another profile owns the accounts, they
+report `failed`, and only MXC can work for this profile. The setup needs elevation; the developer's
 normal Codex session and its sandboxed commands do **not** run as administrator.
 Do not fall back to `unelevated` without an explicit risk decision: it has
 weaker network isolation and does not support denied read paths.
@@ -148,6 +157,8 @@ for the inner command applied.
   sandbox gave it no network: "Could not resolve host".
 - **`rm -rf`.** Codex refused it with its own check, also inside `sh -c`, and
   before any rule of ours.
-- **Windows.** Not measured: the Codex sandbox did not start. There is no rule for
+- **Windows.** The command rules are not measured. The sandbox is: with MXC and
+  the managed policy, Codex 0.167.0-alpha.3.2 ran a command, and stopped a write
+  outside the workspace and a network request. There is no rule for
   `powershell` or `cmd`, because Codex can use PowerShell as its own wrapper, and
   a rule could then ask for every command.

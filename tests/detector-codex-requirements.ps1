@@ -1,5 +1,6 @@
 # Checks the Windows detector against synthetic files: the Codex requirements
 # comparison and the Claude managed settings for each deployment profile.
+# Also checks who owns the Codex sandbox accounts, and the minimum CLI version.
 # Codex: checks the requirements comparison against
 # synthetic files: the base policy and base + template fragment must pass;
 # a tampered or fragment-only file must fail.
@@ -48,6 +49,39 @@ try {
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force
 }
+# Codex sandbox: a synthetic registry record and synthetic version texts.
+. (Join-Path $repo "lib\CodexSandboxProfile.ps1")
+function Info([string]$m) { }
+function Warn([string]$m) { }
+$script:record = ""
+function Read-CodexSandboxRecord { return $script:record }
+$owned = '{"codex_home":"\\\\?\\C:\\Users\\dev\\.codex","runtime":{"package_family":"x"}}'
+$free = '{"codex_home":"\\\\?\\C:\\Users\\dev\\.codex"}'
+$sandboxCases = @(
+    @{ Label = "Desktop of this profile: desktop"; Record = $owned; TargetHome = "C:\Users\dev"; Dry = $false; Expect = "desktop" },
+    @{ Label = "Desktop of another profile: failed"; Record = $owned; TargetHome = "C:\Users\other"; Dry = $false; Expect = "failed" },
+    @{ Label = "preview records nothing"; Record = $owned; TargetHome = "C:\Users\dev"; Dry = $true; Expect = "not_run" },
+    @{ Label = "record without runtime, no binary: pending"; Record = $free; TargetHome = "C:\Users\agentshield-none"; Dry = $false; Expect = "pending" },
+    @{ Label = "invalid record, no binary: pending"; Record = "{x"; TargetHome = "C:\Users\agentshield-none"; Dry = $false; Expect = "pending" },
+    @{ Label = "no record, no binary: pending"; Record = ""; TargetHome = "C:\Users\agentshield-none"; Dry = $false; Expect = "pending" }
+)
+foreach ($case in $sandboxCases) {
+    $script:record = $case.Record
+    $script:CodexSandboxState = "not_run"
+    Initialize-CodexElevatedSandbox -TargetUser "dev" -TargetHome $case.TargetHome -DryRun $case.Dry | Out-Null
+    if ($script:CodexSandboxState -eq $case.Expect) { Write-Output "  [OK  ] $($case.Label)" }
+    else { Write-Output "  [FAIL] $($case.Label) -- state=$script:CodexSandboxState"; $fail++ }
+}
+$versionCases = @(
+    @{ Text = "codex-cli 0.166.0"; Expect = $true },
+    @{ Text = "codex-cli 0.167.0"; Expect = $false },
+    @{ Text = "codex-cli 0.180.0"; Expect = $false },
+    @{ Text = "unknown"; Expect = $false }
+)
+foreach ($case in $versionCases) {
+    if ((Test-CodexCliOutdated -VersionText $case.Text) -eq $case.Expect) { Write-Output "  [OK  ] outdated=$($case.Expect): $($case.Text)" }
+    else { Write-Output "  [FAIL] outdated should be $($case.Expect): $($case.Text)"; $fail++ }
+}
 # Claude managed settings against the deployment profile marker.
 $tmp = Join-Path $tmpBase ("detector-profile-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $tmp | Out-Null
@@ -84,6 +118,6 @@ try {
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force
 }
-$total = $cases.Count + $profileCases.Count
+$total = $cases.Count + $sandboxCases.Count + $versionCases.Count + $profileCases.Count
 Write-Output "DETECTOR-CODEX-REQUIREMENTS: DONE ok=$($total - $fail) fail=$fail"
 if ($fail -gt 0) { exit 1 }
