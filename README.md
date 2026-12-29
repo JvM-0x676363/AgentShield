@@ -115,7 +115,8 @@ But you, or an agent, can then edit those rules.
 ### What changes on your machine
 
 - The installer adds its rules to your settings and keeps yours. It saves the
-  previous file as `.bak`.
+  previous file as `.bak`. The next installation that changes the file replaces
+  that copy.
 - It sets the global Git options `core.hooksPath` and `init.templateDir`. If you
   already use a global `core.hooksPath`, write down its value first. Git then
   stops running the hooks in each repository's `.git/hooks` folder.

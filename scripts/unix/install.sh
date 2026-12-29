@@ -616,7 +616,13 @@ sep
 
 # Summary
 echo ""
-echo -e "${GREEN}Installation complete!${NC}"
+if $DRY_RUN; then
+    echo -e "${GREEN}Preview completed. Nothing was installed.${NC}"
+elif [[ "$FAILED_TARGETS" == "1" ]]; then
+    echo -e "${RED}Installation finished with errors.${NC}"
+else
+    echo -e "${GREEN}Installation complete!${NC}"
+fi
 echo ""
 echo -e "  ${CYAN}AI Configuration${NC}"
 if [[ ",$ONLY," == *,all,* ]]; then
@@ -634,10 +640,19 @@ if [[ "$ADMIN_APPLIED" == "1" ]]; then
 elif [[ "$MACHINE_SELECTED" == "0" ]]; then
     echo -e "  ${YELLOW}Admin Layer (enforcement)${NC}"
     echo "    Not part of selection '$ONLY' -- nothing to apply."
+elif $DRY_RUN; then
+    echo -e "  ${YELLOW}Admin Layer (enforcement)${NC}"
+    echo "    Preview only -- nothing was written."
+    if [[ $EUID -ne 0 ]]; then echo "    To apply it, run with sudo."; fi
 elif [[ $EUID -ne 0 ]]; then
     echo -e "  ${YELLOW}Admin Layer (enforcement)${NC}"
-    echo "    NOT applied -- ran without root."
-    echo "    Entire configuration is in user profile and editable by developer."
+    echo "    NOT applied in this run -- ran without root."
+    if [[ -f /etc/claude-code/managed-settings.json || -f /etc/codex/requirements.toml \
+          || -f "/Library/Application Support/ClaudeCode/managed-settings.json" ]]; then
+        echo "    Rules from an earlier administrator run are present. This run did not change them."
+    else
+        echo "    Entire configuration is in user profile and editable by developer."
+    fi
 else
     echo -e "  ${YELLOW}Admin Layer (enforcement)${NC}"
     echo "    NOT applied -- see [ERROR]/[WARN] lines above."

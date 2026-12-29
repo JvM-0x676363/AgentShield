@@ -36,6 +36,19 @@ function Write-GitBashNotice {
     Warn "  so Claude Code cannot run commands until Git for Windows is installed."
 }
 
+# Claude Desktop turns off its WSL sessions when managed-settings.json exists,
+# unless an administrator set disableWslSessions to 0. Quiet without a distribution.
+function Write-WslSessionNotice {
+    $managed = Join-Path $env:ProgramFiles "ClaudeCode\managed-settings.json"
+    if (-not (Test-Path -LiteralPath $managed -PathType Leaf)) { return }
+    $lxss = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss"
+    if (@(Get-ChildItem -Path $lxss -ErrorAction SilentlyContinue).Count -eq 0) { return }
+    $policy = Get-ItemProperty -Path "HKLM:\SOFTWARE\Policies\Claude" -Name disableWslSessions -ErrorAction SilentlyContinue
+    if ($policy -and $policy.disableWslSessions -eq 0) { return }
+    Warn "Claude Desktop turns off its WSL sessions while the administrator rules are installed."
+    Warn "  Claude Code in a WSL terminal still works. To turn the sessions on, see docs/PLATFORMS.md in the repository."
+}
+
 # Returns the first x.y.z in the scanner's version output, or "".
 function Get-InstalledToolVersion {
     param([string]$Binary)

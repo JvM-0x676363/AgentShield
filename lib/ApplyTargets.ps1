@@ -588,8 +588,15 @@ function Test-SameContent {
     return ([Convert]::ToBase64String($actual) -ceq [Convert]::ToBase64String($expected))
 }
 
+$script:BackupDone = @{}
+
 function Backup-File {
     param([string]$Path, [bool]$Dry)
+    # Two strategies can change one file in the same run. Only the first one sees
+    # the user's file: a second backup would replace it with our own output.
+    $key = [IO.Path]::GetFullPath($Path)
+    if ($script:BackupDone.ContainsKey($key)) { return }
+    $script:BackupDone[$key] = $true
     if (-not (Test-Path $Path)) { return }
     $dst = "$Path.bak"
     if ($Dry) { Detail "[dry-run] backup -> $dst"; return }
@@ -1354,8 +1361,11 @@ $inScopeTotal = 0
 foreach ($t in $allTargets) { if ($scopes -contains $t.scope) { $inScopeTotal++ } }
 if ($selected.Count -lt $inScopeTotal) {
     $selIds = @($selected | ForEach-Object { $_.id })
-    $omitted = @($allTargets | Where-Object { $scopes -contains $_.scope -and $selIds -notcontains $_.id } | ForEach-Object { $_.id })
-    Warn "PARTIAL INSTALLATION -- not selected: $(($omitted | Sort-Object) -join ', ')"
+    $omitted = @($allTargets | Where-Object { $scopes -contains $_.scope -and $selIds -notcontains $_.id })
+    $optional = @($omitted | Where-Object { $_.optional_template } | ForEach-Object { $_.id })
+    $missing = @($omitted | Where-Object { -not $_.optional_template } | ForEach-Object { $_.id })
+    if ($missing.Count -gt 0) { Warn "PARTIAL INSTALLATION -- not selected: $(($missing | Sort-Object) -join ', ')" }
+    if ($optional.Count -gt 0) { Info "optional templates, not selected: $(($optional | Sort-Object) -join ', ')" }
 }
 if ($HomeDir) { Write-Host "HOME: $HomeDir" -ForegroundColor Cyan }
 Write-Host ""

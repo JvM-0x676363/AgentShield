@@ -385,7 +385,16 @@ def same_content(path, content):
         return False
 
 
+_BACKUP_DONE = set()
+
+
 def backup(path, dry_run):
+    # Two strategies can change one file in the same run. Only the first one sees
+    # the user's file: a second backup would replace it with our own output.
+    key = os.path.normcase(os.path.abspath(path))
+    if key in _BACKUP_DONE:
+        return
+    _BACKUP_DONE.add(key)
     if not os.path.exists(path):
         return
     dst = path + ".bak"
@@ -1030,9 +1039,13 @@ def main():
     print(f"{_C}OS: {args.os_key} | scope: {','.join(scopes)} | "
           f"only: {sel_desc} | profile: {PROFILE} | targets: {len(selected)}{_N}")
     if len(selected) < len([t for t in all_targets if t["scope"] in scopes]):
-        omitted = sorted(t["id"] for t in all_targets
-                         if t["scope"] in scopes and t not in selected)
-        warn(f"PARTIAL INSTALLATION -- not selected: {', '.join(omitted)}")
+        omitted = [t for t in all_targets if t["scope"] in scopes and t not in selected]
+        optional = sorted(t["id"] for t in omitted if t.get("optional_template", False))
+        missing = sorted(t["id"] for t in omitted if not t.get("optional_template", False))
+        if missing:
+            warn(f"PARTIAL INSTALLATION -- not selected: {', '.join(missing)}")
+        if optional:
+            info(f"optional templates, not selected: {', '.join(optional)}")
     if home:
         print(f"{_C}HOME: {home}{_N}")
     print()

@@ -2953,6 +2953,33 @@ check(0 <= _ps_init < _ps_skip_gate
       and "$scannerVersionMismatch = @(Install-SecurityToolsWindows " in _deploy_ps
       and "scanner_version_mismatch = @($scannerVersionMismatch)" in _deploy_ps,
       "  deploy.ps1: result carries scanner_version_mismatch, initialized before -SkipTools")
+# A failed Codex sandbox setup was only a warning in the middle of the output.
+_csp = read("lib/CodexSandboxProfile.ps1")
+check(_csp.count('Set-CodexSandboxState "failed"') == _csp.count("return $false") - 1
+      and _csp.count('Set-CodexSandboxState "pending"') == 1,
+      "  CodexSandboxProfile.ps1: every failed return records a state")
+for _rel in ("scripts/windows/install.ps1", "scripts/windows/deploy.ps1"):
+    _txt = read(_rel)
+    check(0 <= _txt.find('$script:CodexSandboxState = "not_run"') < _txt.find("Initialize-CodexElevatedSandbox")
+          and re.search(r"AGENTSHIELD: RESULT [^\n]* codex_sandbox=\$script:CodexSandboxState\"", _txt)
+          and "codex_sandbox = $script:CodexSandboxState" in _txt
+          and re.search(r"(?m)Write-CodexSandboxNotice \}$", _txt),
+          "  %s: the final result reports the Codex sandbox state" % _rel)
+# An omitted optional template is not a partial installation. parity-behavior.py
+# compares files, not messages.
+check('warn(f"PARTIAL INSTALLATION -- not selected: {\', \'.join(missing)}")' in read("lib/apply_targets.py")
+      and 'if not t.get("optional_template", False))\n        if missing:' in read("lib/apply_targets.py").replace("\r\n", "\n"),
+      "  apply_targets.py: optional templates do not cause PARTIAL INSTALLATION")
+check(re.search(r"\$missing = @\(\$omitted \| Where-Object \{ -not \$_\.optional_template \}", read("lib/ApplyTargets.ps1"))
+      and 'not selected: $(($missing |' in read("lib/ApplyTargets.ps1"),
+      "  ApplyTargets.ps1: optional templates do not cause PARTIAL INSTALLATION")
+check("codex_sandbox" in _operations, "  OPERATIONS.md: documents codex_sandbox")
+check(re.search(r"(?m)^\s*Write-WslSessionNotice\s*$", read("scripts/windows/install.ps1")),
+      "  install.ps1: warns about the Claude Desktop WSL sessions")
+for _rel, _dry, _done in (("scripts/windows/install.ps1", "if ($DryRun) {\n    Write-Host \"Preview completed.", "Installation completed!"),
+                          ("scripts/unix/install.sh", "if $DRY_RUN; then\n    echo -e \"${GREEN}Preview completed.", "Installation complete!")):
+    _txt = read(_rel).replace("\r\n", "\n")
+    check(0 <= _txt.find(_dry) < _txt.find(_done), "  %s: a preview does not claim an installation" % _rel)
 check("$null = Install-SecurityToolsWindows " in read("scripts/windows/install.ps1"),
       "  install.ps1: discards the mismatch list instead of printing it")
 
