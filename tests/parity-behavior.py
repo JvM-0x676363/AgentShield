@@ -267,6 +267,7 @@ def cenario_backup_unico(nome, conteudo_inicial):
         dest = {k: "${HOME}/settings.json" for k in ("windows", "linux", "darwin")}
         d["files"] = [
             {"dest": dest, "format": "json", "strategy": "merge-permission-lists",
+             "list_parent": "permissions", "lists": ["deny", "ask", "allow"],
              "payload": {"permissions": {"deny": ["Bash(rm:*)"], "ask": [], "allow": []}}},
             {"dest": dest, "format": "json", "strategy": "merge-missing-keys", "payload": {"extra": True}},
         ]

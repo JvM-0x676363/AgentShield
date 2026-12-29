@@ -313,11 +313,17 @@ def read_text(path):
         return f.read()
 
 
+# Files written in this run. Two strategies can change one file: a backup before
+# the second one would replace the user's .bak with our own output.
+_WRITTEN = set()
+
+
 def write_text(path, content, dry_run, reversible_existing=False):
     """UTF-8 without BOM, LF newlines."""
     if dry_run:
         detail(f"[dry-run] would write {path} ({len(content)} bytes)")
         return
+    _WRITTEN.add(os.path.abspath(path))
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     created = not os.path.lexists(path)
     guard_id = None
@@ -385,17 +391,8 @@ def same_content(path, content):
         return False
 
 
-_BACKUP_DONE = set()
-
-
 def backup(path, dry_run):
-    # Two strategies can change one file in the same run. Only the first one sees
-    # the user's file: a second backup would replace it with our own output.
-    key = os.path.normcase(os.path.abspath(path))
-    if key in _BACKUP_DONE:
-        return
-    _BACKUP_DONE.add(key)
-    if not os.path.exists(path):
+    if os.path.abspath(path) in _WRITTEN or not os.path.exists(path):
         return
     dst = path + ".bak"
     if dry_run:

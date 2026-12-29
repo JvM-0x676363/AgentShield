@@ -90,6 +90,10 @@ function Get-Sha256Hex {
     finally { $sha.Dispose(); $stream.Dispose() }
 }
 
+# Files written in this run. Two strategies can change one file: a backup before
+# the second one would replace the user's .bak with our own output.
+$script:WrittenFiles = @{}
+
 function Write-OrPreview {
     param([string]$Path, [string]$Content, [bool]$Dry, [string]$Verbo = "would write",
         [bool]$ReversibleExisting = $false, [string]$KnownPriorPath,
@@ -99,6 +103,7 @@ function Write-OrPreview {
         Detail "[dry-run] $Verbo $Path ($($Content.Length) bytes)"
         return
     }
+    $script:WrittenFiles[[IO.Path]::GetFullPath($Path)] = $true
     if (-not $ReceiptDir) {
         Write-Utf8NoBom -Path $Path -Content $Content
         return
@@ -588,15 +593,9 @@ function Test-SameContent {
     return ([Convert]::ToBase64String($actual) -ceq [Convert]::ToBase64String($expected))
 }
 
-$script:BackupDone = @{}
-
 function Backup-File {
     param([string]$Path, [bool]$Dry)
-    # Two strategies can change one file in the same run. Only the first one sees
-    # the user's file: a second backup would replace it with our own output.
-    $key = [IO.Path]::GetFullPath($Path)
-    if ($script:BackupDone.ContainsKey($key)) { return }
-    $script:BackupDone[$key] = $true
+    if ($script:WrittenFiles.ContainsKey([IO.Path]::GetFullPath($Path))) { return }
     if (-not (Test-Path $Path)) { return }
     $dst = "$Path.bak"
     if ($Dry) { Detail "[dry-run] backup -> $dst"; return }
