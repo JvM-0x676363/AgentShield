@@ -2984,6 +2984,13 @@ check(re.search(r"(?m)^    Write-CodexVersionNotice\s*$", read("scripts/windows/
       and '-lt [version]"0.167.0"' in _csp and "use 0.167.0 or later" in read("policy/vendor-codex-cli.md"),
       "  install.ps1: warns about a Codex CLI older than the documented minimum")
 check("`desktop`" in _operations, "  OPERATIONS.md: documents codex_sandbox=desktop")
+# A prompt rule can be answered by a model. While the policy permits that, say so.
+_reviewer_pinned = [f for f in ("policy/codex-requirements.toml", "policy/codex-requirements-unix.toml")
+                    if re.search(r"(?m)^allowed_approvals_reviewers\s*=", read(f))]
+_reviewer_doc = read("policy/vendor-codex-cli.md")
+_reviewer_doc = _reviewer_doc[_reviewer_doc.find("### Who answers a `prompt` rule"):].split("\n### ")[0]
+check(not _reviewer_pinned and "AgentShield permits both reviewers" in _reviewer_doc and '= "auto_review"' in _reviewer_doc,
+      "  Codex: the reference says that a model can answer a prompt rule", "pinned=%s" % _reviewer_pinned)
 check("codex_sandbox" in _operations, "  OPERATIONS.md: documents codex_sandbox")
 check(re.search(r"(?m)^\s*Write-WslSessionNotice\s*$", read("scripts/windows/install.ps1")),
       "  install.ps1: warns about the Claude Desktop WSL sessions")
