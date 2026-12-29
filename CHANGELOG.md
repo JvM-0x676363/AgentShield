@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.14 - 2026-12-29
+
+Upgrade note: on Windows, update the Codex CLI to 0.167.0 or later.
+
 - **Fix: the backup of your settings kept the wrong file.** The installer changes
   `settings.json` of Claude Code and Antigravity in two steps, and the second step
   replaced the `.bak` of your original file. The backup now keeps the original.
