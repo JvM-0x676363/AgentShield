@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Fix: the backup of your settings kept the wrong file.** The installer changes
+  `settings.json` of Claude Code and Antigravity in two steps, and the second step
+  replaced the `.bak` of your original file. The backup now keeps the original.
+- **Clearer installer messages.** A full install no longer shows `PARTIAL
+  INSTALLATION`, a preview no longer says that it installed something, and a run
+  without administrator rights says when earlier administrator rules are present.
+  On Windows, the installer also warns that Claude Desktop turns off its WSL
+  sessions.
+- **The result shows a failed Codex sandbox setup.** On Windows, the last line and
+  the JSON result have `codex_sandbox`.
+
 ## 1.3.13 - 2026-12-29
 
 - **Install with one command.** Each release now has `get.ps1` and `get.sh`. They

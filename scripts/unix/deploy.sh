@@ -786,7 +786,7 @@ else
     echo -e "  ${RED}ERR Admin layer NOT applied${NC} -- only user layer is active,"
     echo "       and it is editable by the developer."
 fi
-if [[ "$ONLY" != "all" ]]; then
+if [[ ",$ONLY," != *,all,* ]]; then
     echo ""
     warn "PARTIAL INSTALLATION -- selection: $ONLY"
     warn "  Unselected items were NEITHER applied NOR removed."

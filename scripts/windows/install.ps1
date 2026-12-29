@@ -106,6 +106,7 @@ $IsAdmin = ([Security.Principal.WindowsPrincipal] `
     ).IsInRole([Security.Principal.WindowsBuiltInRole]"Administrator")
 
 $AdminApplied = $false
+$script:CodexSandboxState = "not_run"
 
 $ClaudeDesktopDir = Join-Path $env:APPDATA "Claude"
 $HooksDir         = Join-Path $env:USERPROFILE ".git-hooks"
@@ -235,6 +236,7 @@ $claudeSelectors = @("all", "claude", "claude-code", "claude-managed", "managed"
 if (@($Only | Where-Object { $claudeSelectors -contains $_ }).Count -gt 0) {
     . (Join-Path $ScriptDir "lib\SecurityTools.ps1")
     Write-GitBashNotice
+    Write-WslSessionNotice
 }
 
 # requirements.toml permits only elevated Windows sandbox.
@@ -431,7 +433,13 @@ Sep
 
 # Summary
 Write-Host ""
-Write-Host "Installation completed!" -ForegroundColor Green
+if ($DryRun) {
+    Write-Host "Preview completed. Nothing was installed." -ForegroundColor Green
+} elseif ($failedTargets -eq 1) {
+    Write-Host "Installation finished with errors." -ForegroundColor Red
+} else {
+    Write-Host "Installation completed!" -ForegroundColor Green
+}
 Write-Host ""
 Write-Host "  AI Configuration" -ForegroundColor Cyan
 if ($Only -contains "all") {
@@ -449,10 +457,19 @@ if ($AdminApplied) {
 } elseif (-not $machineSelected) {
     Write-Host "  Administrative Layer (enforcement)" -ForegroundColor Yellow
     Write-Host "    Not part of selection '$($Only -join ',')' -- nothing to apply."
+} elseif ($DryRun) {
+    Write-Host "  Administrative Layer (enforcement)" -ForegroundColor Yellow
+    Write-Host "    Preview only -- nothing was written."
+    if (-not $IsAdmin) { Write-Host "    To apply it, run as Administrator." }
 } elseif (-not $IsAdmin) {
     Write-Host "  Administrative Layer (enforcement)" -ForegroundColor Yellow
-    Write-Host "    NOT applied -- ran without Administrator privileges."
-    Write-Host "    All configuration resides in user profile and is editable by developer."
+    Write-Host "    NOT applied in this run -- ran without Administrator privileges."
+    if ((Test-Path (Join-Path $env:ProgramFiles "ClaudeCode\managed-settings.json")) -or
+        (Test-Path (Join-Path $env:ProgramData "OpenAI\Codex\requirements.toml"))) {
+        Write-Host "    Rules from an earlier administrator run are present. This run did not change them."
+    } else {
+        Write-Host "    All configuration resides in user profile and is editable by developer."
+    }
 } else {
     Write-Host "  Administrative Layer (enforcement)" -ForegroundColor Yellow
     Write-Host "    NOT applied -- review [ERROR]/[WARN] lines above."
@@ -479,9 +496,10 @@ if ($failedTargets -eq 1) {
     Err "  Review [ERROR] lines above before considering the machine ready."
 }
 
+if ($script:CodexSandboxState -ne "not_run") { Write-CodexSandboxNotice }
 Write-Host "AGENTSHIELD: INSTALL DONE failed=$failedTargets admin=$([int]$AdminApplied) only=$($Only -join ',') dry=$([int]$DryRun.IsPresent) profile=$PolicyProfile"
 if ($failedTargets -eq 1) { $resultStatus = "failed" } else { $resultStatus = "success" }
-Write-Host "AGENTSHIELD: RESULT status=$resultStatus runner=install scope=user managed=$([int]$AdminApplied) dry_run=$([int]$DryRun.IsPresent) selected=$($Only -join ',') profile=$PolicyProfile" -ForegroundColor Cyan
+Write-Host "AGENTSHIELD: RESULT status=$resultStatus runner=install scope=user managed=$([int]$AdminApplied) dry_run=$([int]$DryRun.IsPresent) selected=$($Only -join ',') profile=$PolicyProfile codex_sandbox=$script:CodexSandboxState" -ForegroundColor Cyan
 if ($OutputMode -ne "Console") {
     [ordered]@{
         schema_version = 1
@@ -497,6 +515,7 @@ if ($OutputMode -ne "Console") {
         managed = [bool]$AdminApplied
         dry_run = [bool]$DryRun.IsPresent
         targets = [ordered]@{ failed = $failedTargets }
+        codex_sandbox = $script:CodexSandboxState
     } | ConvertTo-Json -Compress -Depth 4
 }
 if ($failedTargets -eq 1) { exit 1 }

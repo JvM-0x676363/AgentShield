@@ -90,6 +90,10 @@ function Get-Sha256Hex {
     finally { $sha.Dispose(); $stream.Dispose() }
 }
 
+# Files written in this run. Two strategies can change one file: a backup before
+# the second one would replace the user's .bak with our own output.
+$script:WrittenFiles = @{}
+
 function Write-OrPreview {
     param([string]$Path, [string]$Content, [bool]$Dry, [string]$Verbo = "would write",
         [bool]$ReversibleExisting = $false, [string]$KnownPriorPath,
@@ -99,6 +103,7 @@ function Write-OrPreview {
         Detail "[dry-run] $Verbo $Path ($($Content.Length) bytes)"
         return
     }
+    $script:WrittenFiles[[IO.Path]::GetFullPath($Path)] = $true
     if (-not $ReceiptDir) {
         Write-Utf8NoBom -Path $Path -Content $Content
         return
@@ -590,6 +595,7 @@ function Test-SameContent {
 
 function Backup-File {
     param([string]$Path, [bool]$Dry)
+    if ($script:WrittenFiles.ContainsKey([IO.Path]::GetFullPath($Path))) { return }
     if (-not (Test-Path $Path)) { return }
     $dst = "$Path.bak"
     if ($Dry) { Detail "[dry-run] backup -> $dst"; return }
@@ -1354,8 +1360,11 @@ $inScopeTotal = 0
 foreach ($t in $allTargets) { if ($scopes -contains $t.scope) { $inScopeTotal++ } }
 if ($selected.Count -lt $inScopeTotal) {
     $selIds = @($selected | ForEach-Object { $_.id })
-    $omitted = @($allTargets | Where-Object { $scopes -contains $_.scope -and $selIds -notcontains $_.id } | ForEach-Object { $_.id })
-    Warn "PARTIAL INSTALLATION -- not selected: $(($omitted | Sort-Object) -join ', ')"
+    $omitted = @($allTargets | Where-Object { $scopes -contains $_.scope -and $selIds -notcontains $_.id })
+    $optional = @($omitted | Where-Object { $_.optional_template } | ForEach-Object { $_.id })
+    $missing = @($omitted | Where-Object { -not $_.optional_template } | ForEach-Object { $_.id })
+    if ($missing.Count -gt 0) { Warn "PARTIAL INSTALLATION -- not selected: $(($missing | Sort-Object) -join ', ')" }
+    if ($optional.Count -gt 0) { Info "optional templates, not selected: $(($optional | Sort-Object) -join ', ')" }
 }
 if ($HomeDir) { Write-Host "HOME: $HomeDir" -ForegroundColor Cyan }
 Write-Host ""

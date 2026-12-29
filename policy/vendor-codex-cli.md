@@ -120,7 +120,7 @@ weaker network isolation and does not support denied read paths.
 
 Command rules are not a containment boundary. The sandbox is. This was measured
 on Debian with Codex 0.172.0, in real `codex exec` sessions, with test rules in a
-trusted project instead of `/etc/codex`. A rule that forbids `curl` gave these
+trusted project. A rule that forbids `curl` gave these
 results:
 
 | Command | Result |
@@ -142,6 +142,10 @@ for the inner command applied.
 - **Why there is no `-lc` rule.** It also matches the wrapper that Codex adds. In
   the test it stopped `ls *.md | wc -l`. Developers would approve most lines
   without reading them.
+- **The sandbox holds.** On 29 December 2026, with the managed rules in
+  `/etc/codex`, Codex blocked `curl --version` and asked before `bash -c` and
+  `sh -c`. `curl https://example.com > n.txt` matched no rule and ran, but the
+  sandbox gave it no network: "Could not resolve host".
 - **`rm -rf`.** Codex refused it with its own check, also inside `sh -c`, and
   before any rule of ours.
 - **Windows.** Not measured: the Codex sandbox did not start. There is no rule for

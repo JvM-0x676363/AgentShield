@@ -45,6 +45,7 @@ $script:RunId = [guid]::NewGuid().ToString()
 $script:StartedAtUtc = [DateTime]::UtcNow
 # Scanners left on PATH at a version other than the pin; stays empty under -SkipTools.
 $scannerVersionMismatch = @()
+$script:CodexSandboxState = "not_run"
 
 if ($OutputMode -ne "Console") {
     $InformationPreference = "SilentlyContinue"
@@ -749,6 +750,7 @@ if (-not ($Only -contains "all")) {
 }
 Write-Host ""
 
+if ($script:CodexSandboxState -ne "not_run") { Write-CodexSandboxNotice }
 # machine= indicates whether the enforcement layer succeeded: an "ok=N fail=0" alone
 # would misrepresent this in a mass rollout.
 Write-Host "AGENTSHIELD: DONE ok=$($results.Success.Count) fail=$($results.Failed.Count) machine=$machineOk only=$($Only -join ',') dry=$([int]$DryRun.IsPresent) profile=$PolicyProfile" -ForegroundColor Cyan
@@ -761,7 +763,7 @@ if ($results.Failed.Count -gt 0 -or $machineOk -eq 0) {
 } else {
     $resultStatus = "success"
 }
-Write-Host "AGENTSHIELD: RESULT status=$resultStatus runner=deploy scope=fleet managed=$machineOk dry_run=$([int]$DryRun.IsPresent) selected=$($Only -join ',') profile=$PolicyProfile" -ForegroundColor Cyan
+Write-Host "AGENTSHIELD: RESULT status=$resultStatus runner=deploy scope=fleet managed=$machineOk dry_run=$([int]$DryRun.IsPresent) selected=$($Only -join ',') profile=$PolicyProfile codex_sandbox=$script:CodexSandboxState" -ForegroundColor Cyan
 if ($OutputMode -ne "Console") {
     [ordered]@{
         schema_version = 1
@@ -778,6 +780,7 @@ if ($OutputMode -ne "Console") {
         dry_run = [bool]$DryRun.IsPresent
         targets = [ordered]@{ ok = $results.Success.Count; failed = $results.Failed.Count }
         scanner_version_mismatch = @($scannerVersionMismatch)
+        codex_sandbox = $script:CodexSandboxState
         log_path = $LogPath
     } | ConvertTo-Json -Compress -Depth 4
 }

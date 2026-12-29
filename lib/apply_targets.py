@@ -313,11 +313,17 @@ def read_text(path):
         return f.read()
 
 
+# Files written in this run. Two strategies can change one file: a backup before
+# the second one would replace the user's .bak with our own output.
+_WRITTEN = set()
+
+
 def write_text(path, content, dry_run, reversible_existing=False):
     """UTF-8 without BOM, LF newlines."""
     if dry_run:
         detail(f"[dry-run] would write {path} ({len(content)} bytes)")
         return
+    _WRITTEN.add(os.path.abspath(path))
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     created = not os.path.lexists(path)
     guard_id = None
@@ -386,7 +392,7 @@ def same_content(path, content):
 
 
 def backup(path, dry_run):
-    if not os.path.exists(path):
+    if os.path.abspath(path) in _WRITTEN or not os.path.exists(path):
         return
     dst = path + ".bak"
     if dry_run:
@@ -1030,9 +1036,13 @@ def main():
     print(f"{_C}OS: {args.os_key} | scope: {','.join(scopes)} | "
           f"only: {sel_desc} | profile: {PROFILE} | targets: {len(selected)}{_N}")
     if len(selected) < len([t for t in all_targets if t["scope"] in scopes]):
-        omitted = sorted(t["id"] for t in all_targets
-                         if t["scope"] in scopes and t not in selected)
-        warn(f"PARTIAL INSTALLATION -- not selected: {', '.join(omitted)}")
+        omitted = [t for t in all_targets if t["scope"] in scopes and t not in selected]
+        optional = sorted(t["id"] for t in omitted if t.get("optional_template", False))
+        missing = sorted(t["id"] for t in omitted if not t.get("optional_template", False))
+        if missing:
+            warn(f"PARTIAL INSTALLATION -- not selected: {', '.join(missing)}")
+        if optional:
+            info(f"optional templates, not selected: {', '.join(optional)}")
     if home:
         print(f"{_C}HOME: {home}{_N}")
     print()

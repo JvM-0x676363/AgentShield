@@ -1,5 +1,5 @@
 # Provisioning of Codex elevated fallback on Windows per profile.
-# MXC is deliberately disabled in this distribution due to incompatibility.
+# requirements.toml prefers MXC; this is the only other backend it permits.
 # Setup is administrative; developer session and commands are not.
 
 function Resolve-CodexExecutableForProfile {
@@ -18,6 +18,22 @@ function Resolve-CodexExecutableForProfile {
     return $candidates[0].FullName
 }
 
+# Result for the final report. A deploy handles several profiles: keep the worst.
+function Set-CodexSandboxState {
+    param([string]$State)
+    $order = @("not_run", "ready", "pending", "failed")
+    if ([array]::IndexOf($order, $State) -gt [array]::IndexOf($order, $script:CodexSandboxState)) {
+        $script:CodexSandboxState = $State
+    }
+}
+
+function Write-CodexSandboxNotice {
+    if ($script:CodexSandboxState -eq "failed") {
+        Warn "Codex sandbox: the elevated setup FAILED. Codex may not start on this machine."
+        Warn "  The Codex rules are installed. See docs/WINDOWS-SANDBOX.md in the repository."
+    }
+}
+
 function Initialize-CodexElevatedSandbox {
     param(
         [string]$TargetUser,
@@ -28,6 +44,7 @@ function Initialize-CodexElevatedSandbox {
     if ([string]::IsNullOrWhiteSpace($TargetUser) -or
         [string]::IsNullOrWhiteSpace($TargetHome)) {
         Warn "    Codex sandbox: missing target identity or home profile -- setup skipped"
+        Set-CodexSandboxState "failed"
         return $false
     }
 
@@ -35,6 +52,7 @@ function Initialize-CodexElevatedSandbox {
     if ([string]::IsNullOrWhiteSpace($codexPath)) {
         Warn "    Codex sandbox: binary not found in profile of $TargetUser -- setup pending"
         Warn "      Install Codex Desktop in that profile and reapply this package as Administrator."
+        Set-CodexSandboxState "pending"
         return $false
     }
 
@@ -50,12 +68,15 @@ function Initialize-CodexElevatedSandbox {
         & $codexPath sandbox setup --elevated --user $TargetUser --codex-home $codexHome
         if ($LASTEXITCODE -ne 0) {
             Warn "    Codex sandbox: elevated setup failed for $TargetUser (rc=$LASTEXITCODE)"
+            Set-CodexSandboxState "failed"
             return $false
         }
         Info "    Codex sandbox: elevated fallback provisioned for $TargetUser"
+        Set-CodexSandboxState "ready"
         return $true
     } catch {
         Warn "    Codex sandbox: elevated setup failed for $TargetUser -- $($_.Exception.Message)"
+        Set-CodexSandboxState "failed"
         return $false
     }
 }

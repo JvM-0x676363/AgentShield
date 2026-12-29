@@ -252,6 +252,41 @@ def cenario_reaplica(nome, estrategia, conteudo_inicial=None):
     chk(estados["py"] == estados["ps"], "%s: both engines reach the SAME state" % nome)
 
 
+def cenario_backup_unico(nome, conteudo_inicial):
+    """Two strategies on one file: .bak keeps the user's file, not our first merge."""
+    estados = {}
+    for motor in ("py", "ps"):
+        tmp = tempfile.mkdtemp(dir=TMPDIR)
+        raiz = os.path.join(tmp, "raiz")
+        home = os.path.join(tmp, "home")
+        os.makedirs(raiz)
+        os.makedirs(home)
+        monta_raiz(raiz, False)
+        alvo_json = os.path.join(raiz, "targets", "teste.json")
+        d = json.loads(io.open(alvo_json, encoding="utf-8").read())
+        dest = {k: "${HOME}/settings.json" for k in ("windows", "linux", "darwin")}
+        d["files"] = [
+            {"dest": dest, "format": "json", "strategy": "merge-permission-lists",
+             "list_parent": "permissions", "lists": ["deny", "ask", "allow"],
+             "payload": {"permissions": {"deny": ["Bash(rm:*)"], "ask": [], "allow": []}}},
+            {"dest": dest, "format": "json", "strategy": "merge-missing-keys", "payload": {"extra": True}},
+        ]
+        io.open(alvo_json, "w", encoding="utf-8", newline="\n").write(
+            json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+        caminho = os.path.join(home, "settings.json")
+        if conteudo_inicial is not None:
+            io.open(caminho, "wb").write(conteudo_inicial)
+        _, rc, _ = roda(motor, raiz, home)
+        estados[motor] = (_le_bytes(caminho), _le_bytes(caminho + ".bak"))
+        final = estados[motor][0] or b""
+        chk(rc == 0 and b"Bash(rm:*)" in final and b"extra" in final,
+            "%s [%s]: both strategies applied" % (nome, motor), "rc=%d" % rc)
+        chk(estados[motor][1] == conteudo_inicial, "%s [%s]: backup is the user's own file" % (nome, motor),
+            "bak=%r" % (estados[motor][1],))
+        shutil.rmtree(tmp, ignore_errors=True)
+    chk(estados["py"] == estados["ps"], "%s: both engines reach the SAME state" % nome)
+
+
 def cenario_fragmento():
     """append_if_selected: the fragment follows the selection, once, in both engines."""
     base = "BASE = 1\n"
@@ -768,6 +803,9 @@ def main():
     cenario_reaplica("md-block rerun", "md-block")
     cenario_reaplica("md-block written by an older engine", "md-block",
                      "\n\n" + MARCADOR + "\nRULE ONE\n" + MARCADOR + "\n")
+
+    cenario_backup_unico("two strategies, existing file", b'{"model": "mine"}\n')
+    cenario_backup_unico("two strategies, new file", None)
 
     print("")
     print("=" * 78)
