@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.13 - 2026-12-29
+
 - **Install with one command.** Each release now has `get.ps1` and `get.sh`. They
   download the ZIP of that release, compare its SHA-256, and run the installer. The
   README has the commands for Windows, Linux, and macOS.
