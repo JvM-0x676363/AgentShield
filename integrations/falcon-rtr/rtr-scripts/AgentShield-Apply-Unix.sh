@@ -5,8 +5,19 @@
 EXPECTED_PACKAGE_SHA256='<AGENTSHIELD_PACKAGE_SHA256>'
 set -u
 
-PATH='/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin'
+PATH='/usr/bin:/bin:/usr/sbin:/sbin'
 export PATH
+
+# Homebrew gives these folders to a normal user, and root must not run a program that
+# such a user can replace. Use one only if root owns it and no one else can write to it.
+root_only_dir() {
+    local mode links owner rest
+    read -r mode links owner rest < <(ls -ldn "$1/." 2>/dev/null) || return 1
+    [[ "$owner" == '0' && "${mode:5:1}" != 'w' && "${mode:8:1}" != 'w' ]]
+}
+for dir in '/usr/local/bin' '/opt/homebrew/bin'; do
+    if root_only_dir "$dir"; then PATH="$PATH:$dir"; fi
+done
 BASE_DIR='/var/tmp'
 ZIP="$BASE_DIR/agent-shield.zip"
 # Every user can write to BASE_DIR. The work folder is private, so no other user
@@ -63,6 +74,8 @@ cleanup() {
 main() {
     if [[ ! "$EXPECTED_PACKAGE_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]; then ERROR='Expected package SHA-256 is not configured.'; return; fi
     if [[ ! -f "$ZIP" ]]; then ERROR='AgentShield package was not found in the approved staging directory.'; return; fi
+    # On macOS without the command line tools, python3 exists but does not run.
+    if ! python3 -c 'import json, zipfile' >/dev/null 2>&1; then ERROR='No working Python 3 was found in a folder that only root can change.'; return; fi
     WORK_DIR="$(mktemp -d "$BASE_DIR/agentshield.XXXXXXXX")" || { WORK_DIR=''; ERROR='Could not create a private work directory.'; return; }
     local package_zip="$WORK_DIR/agent-shield.zip" package_dir="$WORK_DIR/package"
     # Hash and extract the private copy, never the file in the shared directory.
@@ -74,8 +87,7 @@ main() {
     if [[ "$actual_hash" != "$expected_hash" ]]; then ERROR='AgentShield package SHA-256 did not match the configured value.'; return; fi
     mkdir "$package_dir" || { ERROR='Could not create extraction directory.'; return; }
     if command -v unzip >/dev/null 2>&1; then unzip -oq "$package_zip" -d "$package_dir" || { ERROR='Package extraction failed.'; return; }
-    elif command -v python3 >/dev/null 2>&1; then python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$package_zip" "$package_dir" || { ERROR='Package extraction failed.'; return; }
-    else ERROR='Neither unzip nor Python 3 is available for package extraction.'; return; fi
+    else python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$package_zip" "$package_dir" || { ERROR='Package extraction failed.'; return; }; fi
     EXTRACT_OK='true'
 
     run_package_script "$package_dir/Test-AgentShieldManaged.sh" --output-mode Quiet

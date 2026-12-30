@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Security: the Falcon Unix script no longer runs Homebrew programs as root.** It
+  looked for `python3` and other programs in `/opt/homebrew/bin` and `/usr/local/bin`
+  first. Homebrew usually gives these folders to a normal user, who could replace a
+  program that root then ran. The script now uses the system folders first, and these
+  two only if root alone can write to them. A Mac that has only the Homebrew Python
+  gets an error: install the Apple command line tools.
+
 ## 1.3.15 - 2026-12-30
 
 Security release for the Falcon scripts. A normal install is not affected.

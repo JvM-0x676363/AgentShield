@@ -97,15 +97,21 @@ live changes.
 ## Platform requirements
 
 Windows uses `C:\Windows\Temp`. Linux and macOS use `/var/tmp`; Unix endpoints
-need `/bin/bash`, a SHA-256 utility (`sha256sum` or `shasum`), and either
-`unzip` or Python 3 for extraction. AgentShield's Unix managed detector also
-requires Python 3. On Linux, the extraction was tested with Python 3 and with the
-BusyBox `unzip`, not with the Info-ZIP `unzip`.
+need `/bin/bash`, a SHA-256 utility (`sha256sum` or `shasum`), and Python 3.
+The script uses `unzip` for the extraction if it finds it. On Linux, the
+extraction was tested with Python 3 and with the BusyBox `unzip`, not with the
+Info-ZIP `unzip`.
 
-Every local user can write to these two folders. In version 1.3.14, the scripts also
-extracted there, under a fixed name. On Linux, a local user who created that folder
-first could run code as root. Do not use the scripts of 1.3.14 or earlier: replace
-both apply scripts and both cleanup scripts in Falcon.
+The Unix script looks for programs in the system folders first. It uses
+`/usr/local/bin` or `/opt/homebrew/bin` only if root owns the folder and no other
+user can write to it. Homebrew usually gives them to a normal user, so a Mac that
+has only the Homebrew Python ends with an error and changes nothing. Install the
+Apple command line tools (`xcode-select --install`) on that Mac.
+
+Every local user can write to `C:\Windows\Temp` and `/var/tmp`. In version
+1.3.14, the scripts also extracted there, under a fixed name. On Linux, a local user
+who created that folder first could run code as root. Do not use the scripts of
+1.3.14 or earlier: replace both apply scripts and both cleanup scripts in Falcon.
 
 The Windows apply script uses a narrowly scoped `ExecutionPolicy Bypass` when
 it starts the verified package scripts. The ZIP hash check occurs first. Keep

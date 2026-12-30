@@ -149,6 +149,7 @@ def falcon_package(path, label):
         archive.writestr("Test-AgentShieldManaged.sh",
                          'd="$(cd "$(dirname "$0")" && pwd)"\n'
                          'printf "%%s\\n" %s "$d" "$(ls -ld "$(dirname "$d")" | cut -c1-10)" > "$AS_TEST_LOG"\n'
+                         "python3 -c pass\n"
                          "echo '{\"compliant\": true}'\n" % label)
         archive.writestr("Test-AgentShieldManaged.ps1",
                          "$acl = [IO.Directory]::GetAccessControl((Split-Path $PSScriptRoot)).Sddl\n"
@@ -178,10 +179,19 @@ def check_falcon():
         prepared.mkdir()
         (prepared / "mine.txt").write_text("mine")
 
+        # A program folder that a normal user can write to, as Homebrew makes it.
+        programs, marker = folder / "programs", folder / "replaced.txt"
+        programs.mkdir()
+        programs.chmod(0o777)
+        fake = programs / "python3"
+        fake.write_text('#!/bin/sh\necho ran > "%s"\nexec "%s" "$@"\n' % (marker, sys.executable), newline="\n")
+        fake.chmod(0o755)
+
         def run(name, change=lambda text: text):
             source = ROOT / "integrations/falcon-rtr/rtr-scripts" / ("AgentShield-%s-%s" % (name, suffix))
             script = folder / source.name
-            text = source.read_text(encoding="utf-8").replace("'%s'" % shared, "'%s'" % base)
+            text = source.read_text(encoding="utf-8").replace("'%s'" % shared, "'%s'" % base) \
+                .replace("/opt/homebrew/bin", str(programs))
             script.write_text(change(text), encoding="utf-8", newline="\n")
             command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"] if windows else ["bash"]
             done = subprocess.run(command + [str(script)], env=dict(os.environ, AS_TEST_LOG=str(log)),
@@ -206,6 +216,8 @@ def check_falcon():
         else:
             private = ran[2] == "drwx------"
         check(private, "Falcon staging: only the administrator can open the work folder", ran[2])
+        if not windows:
+            check(not marker.exists(), "Falcon staging: root runs no program from a folder that others can write to")
         left = sorted(p.name for p in base.iterdir())
         check(left == ["agent-shield"], "Falcon staging: the apply script removes its files and no others", left)
 
