@@ -9,7 +9,9 @@ PATH='/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin'
 export PATH
 BASE_DIR='/var/tmp'
 ZIP="$BASE_DIR/agent-shield.zip"
-PACKAGE_DIR="$BASE_DIR/agent-shield"
+# Every user can write to BASE_DIR. The work folder is private, so no other user
+# can prepare it, or change a file between the hash check and its execution.
+WORK_DIR=''
 
 case "$(uname -s)" in
     Darwin) PLATFORM='mac' ;;
@@ -55,34 +57,38 @@ is_compliant() { [[ "$1" =~ \"compliant\"[[:space:]]*:[[:space:]]*true ]]; }
 
 cleanup() {
     if [[ "$BASE_DIR" != '/var/tmp' ]]; then CLEANUP_ERROR='Unexpected staging directory.'; return; fi
-    if rm -rf -- "$PACKAGE_DIR" && rm -f -- "$ZIP"; then CLEANUP_OK='true'; else CLEANUP_ERROR='Could not remove AgentShield staging.'; fi
+    if { [[ -z "$WORK_DIR" ]] || rm -rf -- "$WORK_DIR"; } && rm -f -- "$ZIP"; then CLEANUP_OK='true'; else CLEANUP_ERROR='Could not remove AgentShield staging.'; fi
 }
 
 main() {
     if [[ ! "$EXPECTED_PACKAGE_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]; then ERROR='Expected package SHA-256 is not configured.'; return; fi
     if [[ ! -f "$ZIP" ]]; then ERROR='AgentShield package was not found in the approved staging directory.'; return; fi
-    PACKAGE_SHA256="$(sha256_file "$ZIP")" || { ERROR='No SHA-256 utility is available.'; return; }
+    WORK_DIR="$(mktemp -d "$BASE_DIR/agentshield.XXXXXXXX")" || { WORK_DIR=''; ERROR='Could not create a private work directory.'; return; }
+    local package_zip="$WORK_DIR/agent-shield.zip" package_dir="$WORK_DIR/package"
+    # Hash and extract the private copy, never the file in the shared directory.
+    cp -- "$ZIP" "$package_zip" || { ERROR='Could not copy the package.'; return; }
+    PACKAGE_SHA256="$(sha256_file "$package_zip")" || { ERROR='No SHA-256 utility is available.'; return; }
     local actual_hash expected_hash
     actual_hash="$(printf '%s' "$PACKAGE_SHA256" | tr '[:upper:]' '[:lower:]')"
     expected_hash="$(printf '%s' "$EXPECTED_PACKAGE_SHA256" | tr '[:upper:]' '[:lower:]')"
     if [[ "$actual_hash" != "$expected_hash" ]]; then ERROR='AgentShield package SHA-256 did not match the configured value.'; return; fi
-    mkdir -p "$PACKAGE_DIR" || { ERROR='Could not create extraction directory.'; return; }
-    if command -v unzip >/dev/null 2>&1; then unzip -oq "$ZIP" -d "$PACKAGE_DIR" || { ERROR='Package extraction failed.'; return; }
-    elif command -v python3 >/dev/null 2>&1; then python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$ZIP" "$PACKAGE_DIR" || { ERROR='Package extraction failed.'; return; }
+    mkdir "$package_dir" || { ERROR='Could not create extraction directory.'; return; }
+    if command -v unzip >/dev/null 2>&1; then unzip -oq "$package_zip" -d "$package_dir" || { ERROR='Package extraction failed.'; return; }
+    elif command -v python3 >/dev/null 2>&1; then python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$package_zip" "$package_dir" || { ERROR='Package extraction failed.'; return; }
     else ERROR='Neither unzip nor Python 3 is available for package extraction.'; return; fi
     EXTRACT_OK='true'
 
-    run_package_script "$PACKAGE_DIR/Test-AgentShieldManaged.sh" --output-mode Quiet
+    run_package_script "$package_dir/Test-AgentShieldManaged.sh" --output-mode Quiet
     PRECHECK_CODE=$RUN_CODE
     if ! has_compliance_result "$RUN_JSON"; then OUTCOME='precheck_failed'; return; fi
     if is_compliant "$RUN_JSON"; then PRECHECK_COMPLIANT='true'; OUTCOME='already_compliant'; return; fi
 
-    run_package_script "$PACKAGE_DIR/deploy.sh" --force --skip-tools --skip-vscode --output-mode Quiet
+    run_package_script "$package_dir/deploy.sh" --force --skip-tools --skip-vscode --output-mode Quiet
     DEPLOY_RAN='true'; DEPLOY_CODE=$RUN_CODE
     if [[ "$RUN_JSON" =~ \"status\"[[:space:]]*:[[:space:]]*\"([a-z]+)\" ]]; then DEPLOY_STATUS="${BASH_REMATCH[1]}"; else DEPLOY_STATUS='unparsed'; fi
     if [[ "$DEPLOY_CODE" -ne 0 || "$DEPLOY_STATUS" != 'success' ]]; then OUTCOME='deploy_failed'; return; fi
 
-    run_package_script "$PACKAGE_DIR/Test-AgentShieldManaged.sh" --output-mode Quiet
+    run_package_script "$package_dir/Test-AgentShieldManaged.sh" --output-mode Quiet
     VALIDATE_CODE=$RUN_CODE
     if ! has_compliance_result "$RUN_JSON"; then OUTCOME='validation_failed'; return; fi
     if is_compliant "$RUN_JSON"; then VALIDATE_COMPLIANT='true'; OUTCOME='compliant_after_deploy'; else OUTCOME='not_compliant_after_deploy'; fi

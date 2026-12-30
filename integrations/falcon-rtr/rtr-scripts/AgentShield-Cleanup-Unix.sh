@@ -4,7 +4,6 @@ set -u
 
 BASE_DIR='/var/tmp'
 ZIP="$BASE_DIR/agent-shield.zip"
-PACKAGE_DIR="$BASE_DIR/agent-shield"
 
 json_escape() {
     local value="$1"
@@ -24,9 +23,13 @@ else
     if [[ -e "$ZIP" ]]; then
         if rm -f -- "$ZIP"; then removed_zip=true; else cleanup_ok=false; cleanup_error='Could not remove staged package.'; fi
     fi
-    if [[ -e "$PACKAGE_DIR" ]]; then
-        if rm -rf -- "$PACKAGE_DIR"; then removed_dir=true; else cleanup_ok=false; cleanup_error='Could not remove extracted package.'; fi
-    fi
+    # The first name is from versions before 1.3.15. Every user can write to
+    # BASE_DIR, so remove only a real directory that this account owns.
+    for dir in "$BASE_DIR/agent-shield" "$BASE_DIR"/agentshield.????????; do
+        if [[ -d "$dir" && ! -L "$dir" && -O "$dir" ]]; then
+            if rm -rf -- "$dir"; then removed_dir=true; else cleanup_ok=false; cleanup_error='Could not remove extracted package.'; fi
+        fi
+    done
 fi
 
 printf '{"cleanup_ok":%s,"removed_zip":%s,"removed_dir":%s,"base_dir":"%s","cleanup_error":"%s"}\n' \

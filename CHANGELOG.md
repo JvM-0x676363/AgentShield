@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Security: a local user could run code as root through the Falcon Unix script.**
+  `AgentShield-Apply-Unix.sh` extracted the package to `/var/tmp/agent-shield`, also
+  when another user had created that folder. That user could then change a file before
+  root ran it. The script now copies the ZIP to a new folder that only root can open,
+  and checks and extracts that copy. The Windows script had the same design and has the
+  same fix; the attack was not tried on Windows. If you use the Falcon scripts, replace
+  all four. `install`, `deploy`, `get.sh`, and `get.ps1` do not use this folder.
 - **Docs: a model can approve Codex requests.** Codex can send a `prompt` rule to its
   automatic reviewer and not to you. On Windows, `git push --dry-run`, `python`, and
   `node` then ran with no question. The Codex reference says how to require a person.
