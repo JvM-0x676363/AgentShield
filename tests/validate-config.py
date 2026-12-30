@@ -37,6 +37,8 @@ CLAUDE_RUNTIME_RULE = ".claude/rules/agent-shield-runtime.md"
 ENTRYPOINT_PATHS = {
     "install.ps1": WINDOWS_SCRIPTS + "/install.ps1",
     "deploy.ps1": WINDOWS_SCRIPTS + "/deploy.ps1",
+    "uninstall.ps1": WINDOWS_SCRIPTS + "/uninstall.ps1",
+    "uninstall.sh": UNIX_SCRIPTS + "/uninstall.sh",
     "build-package.ps1": WINDOWS_SCRIPTS + "/build-package.ps1",
     "Test-AgentShieldManaged.ps1": WINDOWS_SCRIPTS + "/Test-AgentShieldManaged.ps1",
     "agent-shield-scan.ps1": WINDOWS_SCRIPTS + "/agent-shield-scan.ps1",
@@ -1863,7 +1865,7 @@ for rel in ("build-package.ps1", "install.ps1", "deploy.ps1", "lib/ApplyTargets.
 if shutil.which("powershell") or shutil.which("pwsh"):
     shell = shutil.which("pwsh") or shutil.which("powershell")
     for ps_file in ("lib/ApplyTargets.ps1", "lib/CodexSandboxProfile.ps1", "install.ps1", "deploy.ps1",
-                    "build-package.ps1", "Test-AgentShieldManaged.ps1", "agent-shield-scan.ps1",
+                    "build-package.ps1", "Test-AgentShieldManaged.ps1", "agent-shield-scan.ps1", "uninstall.ps1",
                     "scripts/windows/get.ps1"):
         full = os.path.join(ROOT, repo_rel(ps_file))
         if not os.path.isfile(full):
@@ -2802,7 +2804,7 @@ _ATRIB = [
 ]
 _USO = re.compile(r"\$\{([A-Z][A-Z0-9_]*)(?:[^}]*)\}|\$([A-Z][A-Z0-9_]*)")
 
-SH_FILES = ["install.sh", "deploy.sh", "agent-shield-scan.sh", "hooks/pre-commit",
+SH_FILES = ["install.sh", "deploy.sh", "uninstall.sh", "agent-shield-scan.sh", "hooks/pre-commit",
             "tests/lib-sim.sh", "tests/simulate-all.sh",
             "tests/simulate-claude-config.sh",
             "tests/simulate-codex-config.sh"]
@@ -3104,10 +3106,17 @@ if check(deploy_req is not None and pkg_files is not None,
           "build-package emits optional integration archive")
     check(not any(rel.startswith("integrations/") for rel in pkg_files),
           "deployment archive excludes integration assets")
+    # The Windows uninstaller uses the Python engine, so these are not -IncludeShell files.
+    _base_files = re.search(r"\$Files = @\((.*?)\n\)", pkg_text, re.S)
+    for _term in ("scripts/windows/uninstall.ps1", "lib/uninstall.py", "lib/apply_targets.py",
+                  "lib/rollback_receipt.py"):
+        check(_base_files is not None and '"%s"' % _term in _base_files.group(1),
+              "  every package includes %s" % _term)
     _shell_block = re.search(r"if \(\$IncludeShell\) \{(.*?)\n\}", pkg_text, re.S)
     check(_shell_block is not None, "build-package defines an -IncludeShell payload block")
     if _shell_block:
-        for _term in ("scripts/unix/install.sh", "scripts/unix/deploy.sh", "scripts/unix/agent-shield-scan.sh",
+        for _term in ("scripts/unix/install.sh", "scripts/unix/deploy.sh", "scripts/unix/uninstall.sh",
+                      "scripts/unix/agent-shield-scan.sh",
                       "scripts/unix/Test-AgentShieldManaged.sh",
                       "tests/verify-install.py"):
             check(_term in _shell_block.group(1),

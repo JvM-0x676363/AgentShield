@@ -123,6 +123,12 @@ restore a known earlier AgentShield payload. Pre-existing hook and
 scanner files, noncanonical JSON, and most changes to existing files remain
 manual-review items, so a successful batch is not a complete uninstall.
 
+Uninstall is now a separate command: see
+[SCRIPT-REFERENCE.md](SCRIPT-REFERENCE.md#uninstall). It uses no receipt. It compares
+the files with the content of its own version, and leaves merged settings in place.
+It covers one user, or the machine rules, in each run. The criteria below stay open
+for rollback, for all user profiles in one run, and for merged settings.
+
 Rollback becomes a supported operation only when it meets these criteria:
 
 - Separate uninstall, which removes AgentShield-owned changes, from rollback,

@@ -36,6 +36,9 @@ $Files = @(
     "lib/RollbackReceipt.ps1",
     "lib/SecurityTools.ps1",
     "lib/CodexSandboxProfile.ps1",
+    "lib/uninstall.py",
+    "lib/apply_targets.py",
+    "lib/rollback_receipt.py",
     "policy/core-guidelines.md",
     "policy/policy.json",
     "policy/tools.json",
@@ -43,16 +46,16 @@ $Files = @(
     "scripts/scan/agent_shield_scan.py",
     "scripts/windows/install.ps1",
     "scripts/windows/deploy.ps1",
+    "scripts/windows/uninstall.ps1",
     "scripts/windows/agent-shield-scan.ps1",
     "scripts/windows/Test-AgentShieldManaged.ps1"
 )
 if ($IncludeShell) {
     $Files += "scripts/unix/install.sh"
     $Files += "scripts/unix/deploy.sh"
+    $Files += "scripts/unix/uninstall.sh"
     $Files += "scripts/unix/agent-shield-scan.sh"
     $Files += "scripts/unix/Test-AgentShieldManaged.sh"
-    $Files += "lib/apply_targets.py"
-    $Files += "lib/rollback_receipt.py"
     $Files += "lib/security-tools.sh"
     $Files += "tests/verify-install.py"
 }
@@ -135,10 +138,12 @@ function Get-PackageRelativePath {
     switch ($RelativePath) {
         "scripts/windows/install.ps1" { return "install.ps1" }
         "scripts/windows/deploy.ps1" { return "deploy.ps1" }
+        "scripts/windows/uninstall.ps1" { return "uninstall.ps1" }
         "scripts/windows/agent-shield-scan.ps1" { return "agent-shield-scan.ps1" }
         "scripts/windows/Test-AgentShieldManaged.ps1" { return "Test-AgentShieldManaged.ps1" }
         "scripts/unix/install.sh" { return "install.sh" }
         "scripts/unix/deploy.sh" { return "deploy.sh" }
+        "scripts/unix/uninstall.sh" { return "uninstall.sh" }
         "scripts/unix/agent-shield-scan.sh" { return "agent-shield-scan.sh" }
         "scripts/unix/Test-AgentShieldManaged.sh" { return "Test-AgentShieldManaged.sh" }
         default {

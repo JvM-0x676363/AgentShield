@@ -71,6 +71,11 @@ def check_install(package):
         good = run.returncode == 0 and bool(result) and "status=success" in result[-1] and "dry_run=1" in result[-1]
         check(good, "the installer runs from the extracted ZIP",
               "" if good else "rc=%d %s" % (run.returncode, (run.stdout + run.stderr)[-400:]))
+        run = subprocess.run([sys.executable, str(ROOT / "tests/uninstall.py"), "--root", folder],
+                             capture_output=True, text=True, errors="replace", timeout=600)
+        check(run.returncode == 0 and "UNINSTALL: DONE fail=0" in run.stdout,
+              "the uninstaller of the extracted ZIP removes only the AgentShield files",
+              "" if run.returncode == 0 else (run.stdout + run.stderr)[-1500:])
 
 
 def run_get(package, script, folder, *arguments):
