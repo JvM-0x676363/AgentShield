@@ -1,4 +1,7 @@
-"""Renders gates-demo.json, a transcript of real sessions, as an animated GIF.
+"""Renders a transcript of real sessions as an animated GIF.
+
+The transcripts are gates-demo.json (permission rules) and guidance-demo.json
+(instructions).
 
 Usage, from the repository root:
     python docs/assets/render_gates_gif.py docs/assets/gates-demo.json docs/assets/gates-demo.gif
