@@ -125,6 +125,28 @@ weaker network isolation and does not support denied read paths.
   macOS, `:workspace` already excludes `HOME`.
 - **Deletes.** `requirements.toml` prompts for `rm -rf` and `rm -fr`.
 
+### Who answers a `prompt` rule
+
+A `prompt` rule asks for an approval. It does not always ask a person. With
+`approvals_reviewer = "auto_review"`, a model reviews the request and can approve
+it. The source of Codex 0.180.0 says that eligible OpenAI sessions use this
+reviewer by default. On Windows, `python --version`, `node --version`, and
+`git push --dry-run` then ran with no question. With `approvals_reviewer = "user"`,
+`python --version` did not run in `codex exec`, which cannot ask.
+
+AgentShield permits both reviewers. `forbidden` rules and the sandbox apply with
+each one, but a `git push` can leave the machine before a person sees it. To require
+a person, add this top-level key to `requirements.toml`, above the first table:
+
+```toml
+allowed_approvals_reviewers = ["user"]
+```
+
+An installation of the package writes the original file again, and the detector
+reports a changed file. So make this change in your copy of the policy, and build
+the package from it. This key was read in the Codex documentation and source, and
+not tested here.
+
 ### What the command rules do not see
 
 Command rules are not a containment boundary. The sandbox is. This was measured
@@ -157,8 +179,11 @@ for the inner command applied.
   sandbox gave it no network: "Could not resolve host".
 - **`rm -rf`.** Codex refused it with its own check, also inside `sh -c`, and
   before any rule of ours.
-- **Windows.** The command rules are not measured. The sandbox is: with MXC and
-  the managed policy, Codex 0.167.0-alpha.3.2 ran a command, and stopped a write
-  outside the workspace and a network request. There is no rule for
+- **Windows.** On 29 December 2026, with Codex 0.180.0 and the managed policy,
+  Codex blocked `curl`, `curl.exe`, and `git status; curl.exe --version`. These ran:
+  `curl.exe --version > o.txt`, `cmd /c curl --version`, and
+  `powershell -Command "curl.exe --version"`. A request to `example.com` with a
+  redirect matched no rule, and the sandbox gave it no network. The sandbox also
+  stopped a write outside the workspace. There is no rule for
   `powershell` or `cmd`, because Codex can use PowerShell as its own wrapper, and
   a rule could then ask for every command.

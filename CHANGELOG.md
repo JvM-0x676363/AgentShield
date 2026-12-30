@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- **Docs: a model can approve Codex requests.** Codex can send a `prompt` rule to its
+  automatic reviewer and not to you. On Windows, `git push --dry-run`, `python`, and
+  `node` then ran with no question. The Codex reference says how to require a person.
+- **Docs: the Codex command rules are measured on Windows.** The rules block `curl`,
+  but miss it in a line with a redirect, and inside `cmd` or `powershell`. The
+  sandbox stays the real control.
+
 ## 1.3.14 - 2026-12-29
 
 Upgrade note: on Windows, update the Codex CLI to 0.167.0 or later.

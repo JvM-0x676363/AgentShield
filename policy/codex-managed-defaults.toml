@@ -16,7 +16,7 @@
 #
 # Codex 0.172 rejects [rules] in managed_config.toml. Command restrictions
 # belong exclusively in requirements.toml; workflow approvals stay user- or
-# session-controlled through approval_policy and optional Auto-review.
+# session-controlled through approval_policy; a person or Auto-review answers.
 
 approval_policy = "on-request"
 web_search = "cached"

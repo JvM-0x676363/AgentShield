@@ -333,7 +333,7 @@
       },
       "allow_scanners": {
         "expressable": true,
-        "mechanism": "approval_policy=on-request; operators may opt into Auto-review, but AgentShield does not distribute allow rules"
+        "mechanism": "approval_policy=on-request; a person or Auto-review answers, and AgentShield does not distribute allow rules"
       },
       "allow_dependency_audits": {
         "expressable": false,
@@ -342,7 +342,7 @@
       },
       "allow_common_dev_workflows": {
         "expressable": true,
-        "mechanism": "approval_policy=on-request; operators may opt into Auto-review, but AgentShield does not distribute allow rules"
+        "mechanism": "approval_policy=on-request; a person or Auto-review answers, and AgentShield does not distribute allow rules"
       },
       "mcp_governance": {
         "expressable": true,

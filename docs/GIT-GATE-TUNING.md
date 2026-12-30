@@ -47,9 +47,12 @@ action blocked. If the approval helper fails to start, an administrator must
 repair it. AgentShield does not grant broad `.git` writes or unsandboxed Git
 execution to work around that failure.
 
-To opt in on Windows, Linux, or macOS, select **Approve for me** in the Codex
-desktop permissions control. In the CLI, start a session with
-`codex -c approvals_reviewer=auto_review`. Keep the managed
+Auto-review can be on already: the source of Codex 0.180.0 says that eligible
+OpenAI sessions use it by default. To select it on Windows, Linux, or macOS, choose
+**Approve for me** in the Codex desktop permissions control, or start the CLI with
+`codex -c approvals_reviewer=auto_review`. To approve each request yourself, choose
+**Ask for approval**, or use `approvals_reviewer=user`. To require a person on each
+machine, see "Who answers a `prompt` rule" in `policy/vendor-codex-cli.md`. Keep the managed
 `security_workspace` profile and interactive `on-request` approval policy.
 The reviewer sees all eligible approval requests in that session, not only
 Git requests; it may deny a request or fail closed. This option uses additional
