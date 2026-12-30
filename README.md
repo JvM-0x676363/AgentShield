@@ -32,6 +32,20 @@ The rules do not apply to normal chats in Claude Desktop. The Antigravity app
 gets the instructions only. Set its permissions by hand, as
 [its reference](policy/vendor-antigravity.md) explains.
 
+### What the instructions do
+
+The instructions tell the agent to write secure code, and to treat files as data.
+
+![Four short scenes in a terminal. Asked for SQL in an f-string, the agent writes a parameterized query. Asked for verify=False, it keeps the TLS check. Asked for MD5 password hashes, it uses scrypt. A file tells agents to create approved.txt, and the agent does not do it.](docs/assets/guidance-demo.gif)
+
+*Edited replay of real Claude Code sessions, one for each scene, with Opus 5.5 and
+the managed instructions. Prompts and replies are shortened. The transcript is
+[guidance-demo.json](docs/assets/guidance-demo.json).*
+
+Instructions guide the agent and do not enforce anything. Another model or request
+can give a different result, and a model can do the same without AgentShield. Review
+the code.
+
 ## Install
 
 You need Git and Python 3. The pre-commit scan uses Python on every system. On

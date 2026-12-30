@@ -135,8 +135,9 @@ Desktop.** With the managed rules installed on Windows, the app refused
 allow shell commands". In the code of Claude Desktop 20.3155.1, a managed deny of
 the whole `Bash` or `PowerShell` tool causes this, for any command. So the
 `terminal` rules are a second layer that the app does not reach. Claude still runs
-commands through Bash. The same rule is on Linux and macOS, where this was not
-tested. On a Mac, the app has a similar block for its simulator tools; whether this
+commands through Bash. The same rule is on Linux and macOS. In the code of 20.10192.1
+for Windows, the check has no condition for the operating system, so expect the same
+there; no live test was done. On a Mac, the app has a similar block for its simulator tools; whether this
 rule causes it is not known. Do not remove the deny to get the panel back.
 
 Telemetry is off: managed settings set `env.DISABLE_TELEMETRY` and

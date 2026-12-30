@@ -7,6 +7,12 @@
 | macOS | `scripts/unix/install.sh` / `scripts/unix/deploy.sh` | Payload and automated validation supported; [smoke test pending](MACOS-SMOKE-TEST.md) |
 | Windows with WSL | Independent Windows and WSL sessions | Supported and validated |
 
+**macOS evidence.** On 30 December 2026, the CI job passed on macOS 26.7.3 (ARM
+runner): the validator, the comparison of the two engines, the rollback test, the
+dry-runs of `install.sh` and `deploy.sh`, and the package and `get.sh` tests. The job
+wrote no configuration, installed no scanner, and started no agent. So the smoke
+test on a Mac stays pending.
+
 ## Where the installer writes, by OS
 
 `~` is the home folder of each user profile. Machine-scope files need
@@ -49,7 +55,9 @@ session on the machine reads the deployed policy. That is not tested here.
 
 **Terminal panel.** With the managed rules, Claude cannot run commands in the
 Terminal panel, because they deny the PowerShell tool. Claude uses Bash instead.
-Checked on Windows on 27 December 2026; not tested on Linux or macOS. See the
+Checked on Windows on 27 December 2026. In the code of Claude Desktop 20.10192.1,
+this check has no condition for the operating system, so expect the same on Linux
+and macOS. The app was not started there. See the
 [Claude Code reference](../policy/vendor-claude-code.md).
 
 **WSL sessions on Windows.** Claude Desktop turns off its WSL sessions when
@@ -75,7 +83,8 @@ Claude Code has no shell tool.
 Checked on Windows on 27 December 2026 with Claude Code 2.1.353: with
 `CLAUDE_CODE_USE_POWERSHELL_TOOL=1`, the session had the PowerShell tool. With
 the managed rules installed, it did not. A machine without Git Bash is not
-tested.
+tested: Claude Code finds an installed Git Bash also when `PATH` and `ProgramFiles`
+do not show it, so the test needs a clean machine.
 
 In Git Bash, Claude Code can still start `powershell`, `pwsh`, or `cmd`. Each one
 needs approval, also to run a `.ps1` script.

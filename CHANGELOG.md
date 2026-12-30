@@ -10,6 +10,11 @@ All notable changes to this project are documented here.
 - **Docs: the Codex command rules are measured on Windows.** The rules block `curl`,
   but miss it in a line with a redirect, and inside `cmd` or `powershell`. The
   sandbox stays the real control.
+- **Docs: more platform checks.** The macOS CI job passed. On Debian, Codex reads the
+  two telemetry settings from the managed file, and `-c` does not change them. Windows
+  without Git Bash, and Claude Desktop on Linux and macOS, still have no live test.
+- **README: a second demo.** It shows Claude Code with the AgentShield instructions
+  when a request, or a file, asks for something insecure.
 
 ## 1.3.14 - 2026-12-29
 

@@ -110,13 +110,14 @@ weaker network isolation and does not support denied read paths.
 
 - **Telemetry.** On Linux and macOS, `managed_config.toml` sets
   `analytics.enabled = false` (no Statsig metrics exporter) and
-  `feedback.enabled = false` (no `/feedback`). These are defaults that a user
-  can change. Windows clients ignore that file, and AgentShield never writes
+  `feedback.enabled = false` (no `/feedback`). On Debian with Codex 0.172.0, the
+  app server read both values from `/etc/codex/managed_config.toml`, and setting
+  them to `true` with `-c` did not change them. What Codex sends was not measured.
+  Windows clients ignore that file, and AgentShield never writes
   `config.toml`, so on Windows the developer sets both keys in
   `~/.codex/config.toml`. Codex 0.172 knows both keys: in `config.toml`, a
   string value for either one fails the load, while a misspelled table is
-  ignored. Loading them from `/etc/codex/managed_config.toml` itself was not
-  tested here.
+  ignored.
 - **Control files.** `security_workspace` extends `:workspace`, so the sandbox
   refuses writes outside the workspace roots. That covers `~/.gitconfig`, the
   hook folders and the shell profiles without a rule per file.
