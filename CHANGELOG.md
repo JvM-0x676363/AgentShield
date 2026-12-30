@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.3.15 - 2026-12-30
+
+Security release for the Falcon scripts. A normal install is not affected.
+
 - **Security: a local user could run code as root through the Falcon Unix script.**
   `AgentShield-Apply-Unix.sh` extracted the package to `/var/tmp/agent-shield`, also
   when another user had created that folder. That user could then change a file before
