@@ -129,7 +129,8 @@ agent-shield/
 │   ├── apply_targets.py
 │   ├── git_config_receipt.py
 │   ├── rollback_receipt.py
-│   └── security-tools.sh
+│   ├── security-tools.sh
+│   └── uninstall.py
 ├── scripts/      Windows, Unix, and scanner entry points
 ├── hooks/        audit hook and installed scanner launcher
 ├── statusline/   Claude Code status line

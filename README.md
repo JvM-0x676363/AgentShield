@@ -193,6 +193,30 @@ See [the profiles](docs/DEPLOYMENT-PROFILES.md) and
 [every option](docs/SCRIPT-REFERENCE.md). The baseline adds no MCP server. The
 script reference also describes the optional Semgrep template.
 
+## Uninstall
+
+Download and extract the ZIP of the version that you installed. The command shows
+a plan and changes nothing. To remove the files, add `-Apply` or `--apply`.
+
+For your files and the Git hook, on Windows and on Linux or macOS:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
+```
+
+```bash
+bash uninstall.sh
+```
+
+For the administrator rules, use `-Managed` in PowerShell as administrator, or
+`sudo bash uninstall.sh --managed`.
+
+It removes only files that are the same as the installed ones. It does not change
+the rules that the installer added to your `settings.json` files, because it cannot
+tell them from yours: the plan names each file, and `-ShowRules` or `--show-rules`
+lists the rules. The scanners and the VS Code extensions stay too. See
+[the details](docs/SCRIPT-REFERENCE.md#uninstall).
+
 ## Install on many machines
 
 Use `deploy` instead of `install`. It configures every user profile on the

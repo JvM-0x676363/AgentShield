@@ -404,8 +404,8 @@ def backup(path, dry_run):
 
 # --- strategies --------------------------------------------------------------
 
-def strat_overwrite(spec, dst, root, dry_run):
-    """Overwrites entire destination file (managed / owned files)."""
+def overwrite_content(spec, root, selected=None):
+    """The whole text strat_overwrite writes. uninstall.py compares files with it."""
     if "payload_file" in spec:
         src = os.path.join(root, spec["payload_file"])
         if not os.path.isfile(src):
@@ -418,8 +418,12 @@ def strat_overwrite(spec, dst, root, dry_run):
                 raise TargetError(f"payload_file {spec['payload_file']} is not valid JSON: {e}")
     else:
         content = dump_json(spec["payload"])
-    content = append_selected_fragments(spec, root, content)
+    return append_selected_fragments(spec, root, content, selected)
 
+
+def strat_overwrite(spec, dst, root, dry_run):
+    """Overwrites entire destination file (managed / owned files)."""
+    content = overwrite_content(spec, root)
     if same_content(dst, content):
         return "unchanged (content identical)"
     if spec.get("backup", True):
@@ -428,7 +432,7 @@ def strat_overwrite(spec, dst, root, dry_run):
     return "written (overwrite)"
 
 
-def append_selected_fragments(spec, root, content):
+def append_selected_fragments(spec, root, content, selected=None):
     """Appends each append_if_selected fragment whose selectors --only names.
 
     Lets an optional template extend a file another target owns outright,
@@ -436,8 +440,9 @@ def append_selected_fragments(spec, root, content):
     Dropping the selector drops the fragment on the next run. Each fragment
     is appended at most once, however many of its selectors are named.
     """
+    selected = SELECTED if selected is None else selected
     for entry in spec.get("append_if_selected") or []:
-        if not SELECTED.intersection(entry["selectors"]):
+        if not selected.intersection(entry["selectors"]):
             continue
         rel = entry["fragment"]
         src = os.path.join(root, rel)

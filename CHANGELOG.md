@@ -10,6 +10,10 @@ All notable changes to this project are documented here.
   program that root then ran. The script now uses the system folders first, and these
   two only if root alone can write to them. A Mac that has only the Homebrew Python
   gets an error: install the Apple command line tools.
+- **New: `uninstall.ps1` and `uninstall.sh` remove AgentShield.** They show a plan, and
+  remove files only with `-Apply` or `--apply`. They delete a file only if it is the
+  same as the installed one, and do not change the rules in your `settings.json`
+  files. Use `-Managed` or `--managed` for the administrator rules.
 
 ## 1.3.15 - 2026-12-30
 

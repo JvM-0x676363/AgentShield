@@ -47,6 +47,7 @@ python tests/rollback-created-file.py                      # Unix/WSL rollback r
 powershell -NoProfile -File tests/rollback-windows.ps1     # Windows rollback; uses tmp/
 powershell -NoProfile -File tests/detector-codex-requirements.ps1  # detector: Codex template fragment and profile marker
 python tests/mcp-template-selection.py
+python tests/uninstall.py [--direct]                       # install and uninstall in a temporary folder
 python tests/package-layout.py dist --install              # built ZIPs: names, hashes, dry-run from the ZIP
 python tests/scanner-staged-iac.py                         # staged Trivy scope; needs git + trivy
 cd hooks/claude/native && go test ./...                    # native hook prototype
@@ -103,6 +104,8 @@ must still pass `parity-behavior.py` and `parity-json.ps1`.
 - `deploy.*`: fleet use (Intune, RTR, SCCM). It needs `-Force`, enumerates
   profiles, and ends with a stable `AGENTSHIELD:` result line.
 - `Test-AgentShieldManaged.*`: detection.
+- `uninstall.*` → `lib/uninstall.py`: removal, on every OS. It imports the Python
+  engine to know what each manifest writes, and never edits merged settings.
 - `agent-shield-scan.*` → `scripts/scan/agent_shield_scan.py`: the shared
   scanner (Gitleaks and Trivy; Semgrep is not part of the baseline and exists
   only as the opt-in `code-quality` MCP template). `hooks/pre-commit`

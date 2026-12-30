@@ -12,6 +12,8 @@ entrypoints to its root for MDM and RTR execution.
 | `scripts/unix/install.sh` | Linux/macOS | Calling user | An interactive developer configures one workstation profile. |
 | `scripts/windows/deploy.ps1` | Windows | Machine and eligible user profiles | Intune, Falcon RTR, SCCM, or a local administrator configures a fleet endpoint. |
 | `scripts/unix/deploy.sh` | Linux/macOS | Machine and eligible user profiles | MDM, SSH, cron, or root configures a fleet endpoint. |
+| `scripts/windows/uninstall.ps1` | Windows | Current user, or machine with `-Managed` | A developer or administrator removes AgentShield. |
+| `scripts/unix/uninstall.sh` | Linux/macOS | Calling user, or machine with `--managed` | A developer or administrator removes AgentShield. |
 | `scripts/windows/agent-shield-scan.ps1` | Windows | Current repository | Runs the local Gitleaks and Trivy baseline with structured results. |
 | `scripts/unix/agent-shield-scan.sh` | Linux/macOS | Current repository | Runs the same local baseline through the portable scanner engine. |
 | `scripts/windows/Test-AgentShieldManaged.ps1` | Windows | Machine managed controls | Intune, MDM or RTR validates the Windows managed layer without Python or user profiles. |
@@ -26,6 +28,43 @@ use `releases/latest/download/`.
 
 Do not use `install.ps1` from SYSTEM. Use `deploy.ps1 -Force` for SYSTEM,
 Intune, Falcon RTR, and other non-interactive Windows sessions.
+
+## Uninstall
+
+`uninstall.ps1` and `uninstall.sh` start `lib/uninstall.py`, which needs Python 3 on
+every system. They read the same manifests as the installer.
+
+| Windows | Linux/macOS | Effect |
+|---|---|---|
+| (none) | (none) | Shows the plan for your user folder and changes nothing |
+| `-Managed` | `--managed` | Uses the machine rules of Claude Code and Codex, and no user file |
+| `-Apply` | `--apply` | Removes the files in the plan. With the machine rules, it needs administrator rights |
+| `-ShowRules` | `--show-rules` | Lists each AgentShield entry that stays in a settings file |
+
+| Installed item | What the command does |
+|---|---|
+| Machine rules, reference files, hook, scanner runner | Deletes a file only if it is the same as this version installs, for any profile |
+| Block in `CLAUDE.md`, `AGENTS.md`, and `GEMINI.md` | Removes the block and keeps your text |
+| `core.hooksPath` and `init.templateDir` | Removes the setting if it names the AgentShield folder and no other hook is there. It does not bring back an earlier value |
+| Rules, keys, and MCP servers in shared JSON files | Changes nothing, and names the file |
+| `.bak` copies, logs, scanners, VS Code extensions, Codex sandbox setup | Stay |
+
+Know these limits:
+
+- Use the ZIP of the version that you installed. A file from another version looks
+  changed, so it stays in place, with a `[KEEP]` line.
+- On Linux and macOS, do not use `sudo` for your user folder: the command refuses.
+  Run it one time for each user.
+- A repository that you created or cloned while AgentShield was installed can have
+  a copy of the hook in `.git/hooks`. After the removal, Git runs that copy. It
+  prints `runner_not_found` and does not block the commit. Delete it by hand.
+- A scheduled deployment, such as Intune or Falcon, installs the files again. Stop
+  it first.
+
+The last line is stable: `AGENTSHIELD: UNINSTALL status=<plan|removed|failed>
+scope=<user|machine> removed=<n> planned=<n> kept=<n> failed=<n>`. The exit code is
+`0` for success, `1` if a removal failed, and `2` for a usage error or the wrong
+account.
 
 ## Package build
 
