@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-30
+
+This version adds an uninstall command, and has a second security fix for the Falcon
+Unix script. If you use Falcon on Linux or macOS, replace `AgentShield-Apply-Unix.sh`,
+also if you have the script of 1.3.15.
+
 - **Security: the Falcon Unix script no longer runs Homebrew programs as root.** It
   looked for `python3` and other programs in `/opt/homebrew/bin` and `/usr/local/bin`
   first. Homebrew usually gives these folders to a normal user, who could replace a
