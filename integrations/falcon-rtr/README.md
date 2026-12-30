@@ -19,12 +19,13 @@ hashes.
 For each endpoint in a dedicated pilot group, the workflow:
 
 1. filters on the expected platform;
-2. removes only the prior AgentShield ZIP and extraction directory;
+2. removes only the prior AgentShield ZIP and work folders;
 3. uploads `agent-shield.zip` to the approved staging directory;
 4. invokes the platform custom apply script;
 5. records the outcome, hash, exit codes, and cleanup state in the Falcon log.
 
-The custom script verifies the ZIP SHA-256 before extraction, checks managed
+The custom script copies the ZIP to a new folder that only the administrator can
+open. It verifies the SHA-256 of that copy before extraction, checks managed
 controls before deployment, skips deployment when already compliant, validates
 after deployment, and removes only its own staging artifacts. Local deployment
 transcripts remain available for authorized investigation.
@@ -98,7 +99,13 @@ live changes.
 Windows uses `C:\Windows\Temp`. Linux and macOS use `/var/tmp`; Unix endpoints
 need `/bin/bash`, a SHA-256 utility (`sha256sum` or `shasum`), and either
 `unzip` or Python 3 for extraction. AgentShield's Unix managed detector also
-requires Python 3.
+requires Python 3. On Linux, the extraction was tested with Python 3 and with the
+BusyBox `unzip`, not with the Info-ZIP `unzip`.
+
+Every local user can write to these two folders. In version 1.3.14, the scripts also
+extracted there, under a fixed name. On Linux, a local user who created that folder
+first could run code as root. Do not use the scripts of 1.3.14 or earlier: replace
+both apply scripts and both cleanup scripts in Falcon.
 
 The Windows apply script uses a narrowly scoped `ExecutionPolicy Bypass` when
 it starts the verified package scripts. The ZIP hash check occurs first. Keep

@@ -5,7 +5,12 @@ $ErrorActionPreference = 'Stop'
 
 $baseDir = 'C:\Windows\Temp'
 $zip = Join-Path $baseDir 'agent-shield.zip'
-$packageDir = Join-Path $baseDir 'agent-shield'
+# Every user can create files in $baseDir. The work folder has a random name and
+# its own permissions, so no other user can prepare it, or change a file between
+# the hash check and its execution.
+$workDir = Join-Path $baseDir ('agentshield-' + [guid]::NewGuid().ToString('N'))
+$workZip = Join-Path $workDir 'agent-shield.zip'
+$packageDir = Join-Path $workDir 'package'
 $powerShell = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
 $result = [ordered]@{
     outcome = 'error'; platform = 'windows'; package_sha256 = ''; extract_ok = $false
@@ -24,6 +29,23 @@ function Invoke-PackageScript {
     return @{ json = [string]$json; exit_code = [int]$exitCode }
 }
 
+function New-PrivateDirectory {
+    param([string]$Path)
+    if (Test-Path -LiteralPath $Path) { throw 'The work directory already exists.' }
+    # Owner Administrators; only SYSTEM and Administrators have access; no inheritance.
+    $security = New-Object System.Security.AccessControl.DirectorySecurity
+    $security.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+    [void][System.IO.Directory]::CreateDirectory($Path, $security)
+}
+
+function Get-Sha256 {
+    param([string]$Path)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [System.IO.File]::OpenRead($Path)
+    try { return ([BitConverter]::ToString($sha.ComputeHash($stream)) -replace '-', '').ToLowerInvariant() }
+    finally { $stream.Dispose(); $sha.Dispose() }
+}
+
 function Get-JsonBoolean {
     param([string]$Json, [string]$Property)
     try { return [bool](($Json | ConvertFrom-Json).$Property) } catch { return $false }
@@ -40,13 +62,15 @@ function Test-ComplianceResult {
 try {
     if ($ExpectedPackageSha256 -notmatch '^[a-fA-F0-9]{64}$') { throw 'Expected package SHA-256 is not configured.' }
     if (-not (Test-Path -LiteralPath $zip)) { throw 'AgentShield package was not found in the approved staging directory.' }
-    $actualHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    New-PrivateDirectory -Path $workDir
+    # Hash and extract the private copy, never the file in the shared directory.
+    [System.IO.File]::Copy($zip, $workZip)
+    $actualHash = Get-Sha256 -Path $workZip
     if ($actualHash -ne $ExpectedPackageSha256.ToLowerInvariant()) { throw 'AgentShield package SHA-256 did not match the configured value.' }
     $result.package_sha256 = $actualHash
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    if (Test-Path -LiteralPath $packageDir) { Remove-Item -LiteralPath $packageDir -Recurse -Force }
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $packageDir)
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($workZip, $packageDir)
     $result.extract_ok = $true
 
     $detector = Join-Path $packageDir 'Test-AgentShieldManaged.ps1'
@@ -82,7 +106,7 @@ try {
     $result.error = $_.Exception.Message
 } finally {
     try {
-        if (Test-Path -LiteralPath $packageDir) { Remove-Item -LiteralPath $packageDir -Recurse -Force }
+        if (Test-Path -LiteralPath $workDir) { Remove-Item -LiteralPath $workDir -Recurse -Force }
         if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
         $result.cleanup_ok = $true
     } catch {

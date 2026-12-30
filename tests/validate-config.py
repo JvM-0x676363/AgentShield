@@ -3149,6 +3149,17 @@ for _rel in ("integrations/falcon-rtr/rtr-scripts/AgentShield-Apply-Windows.ps1"
     _apply = open(os.path.join(ROOT, _rel), encoding="utf-8").read()
     check("<AGENTSHIELD_PACKAGE_SHA256>" in _apply,
           "  custom apply script requires configured package SHA-256: %s" % _rel)
+# Every local user can write to the staging folder: hash, extract and run a private copy.
+for _rel, _make, _digest, _extract in (
+        ("integrations/falcon-rtr/rtr-scripts/AgentShield-Apply-Windows.ps1",
+         r"(?m)^    New-PrivateDirectory -Path \$workDir$", r"= Get-Sha256 -Path \$workZip$",
+         r"::ExtractToDirectory\(\$workZip, \$packageDir\)$"),
+        ("integrations/falcon-rtr/rtr-scripts/AgentShield-Apply-Unix.sh",
+         r'(?m)^    WORK_DIR="\$\(mktemp -d ', r'="\$\(sha256_file "\$package_zip"\)"', r'unzip -oq "\$package_zip" -d ')):
+    _apply = read(_rel)
+    _at = [_m.start() if _m else -1 for _m in (re.search(_p, _apply, re.M) for _p in (_make, _digest, _extract))]
+    check(-1 not in _at and _at == sorted(_at),
+          "  custom apply script checks and extracts a private copy of the ZIP: %s" % _rel, _at)
 check("bash -l" not in read("integrations/falcon-rtr/rtr-scripts/AgentShield-Apply-Unix.sh"),
       "  Unix custom apply script does not load a login shell")
 check("precheck_failed" in read("integrations/falcon-rtr/rtr-scripts/AgentShield-Apply-Windows.ps1") and

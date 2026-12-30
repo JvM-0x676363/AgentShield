@@ -1,5 +1,6 @@
 """Checks the built ZIP archives and, with --install, dry-runs the installer from one
-and from the get.sh or get.ps1 file beside it.
+and from the get.sh or get.ps1 file beside it. It then runs the Falcon scripts with a
+harmless package, in a staging folder that another user prepared.
 
 Usage: python tests/package-layout.py <dist folder> [--install]
 Build first with scripts/windows/build-package.ps1 -IncludeShell -IncludeFalconTemplates.
@@ -142,6 +143,81 @@ def check_get(dist, package):
             check(not url, "a get.sh that stops halfway runs nothing")
 
 
+def falcon_package(path, label):
+    """A package whose detector only records where it ran, and says it is compliant."""
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("Test-AgentShieldManaged.sh",
+                         'd="$(cd "$(dirname "$0")" && pwd)"\n'
+                         'printf "%%s\\n" %s "$d" "$(ls -ld "$(dirname "$d")" | cut -c1-10)" > "$AS_TEST_LOG"\n'
+                         "echo '{\"compliant\": true}'\n" % label)
+        archive.writestr("Test-AgentShieldManaged.ps1",
+                         "$acl = [IO.Directory]::GetAccessControl((Split-Path $PSScriptRoot)).Sddl\n"
+                         "[IO.File]::WriteAllLines($env:AS_TEST_LOG, [string[]]@('%s', $PSScriptRoot, $acl))\n"
+                         "'{\"compliant\": true}'\n" % label)
+
+
+def check_falcon():
+    """Repeats an attack on the staging folder: a prepared folder and a ZIP changed after its check."""
+    windows = os.name == "nt"
+    if windows:
+        import ctypes
+        if not ctypes.windll.shell32.IsUserAnAdmin():
+            print("  [SKIP] Falcon staging: needs an elevated session, as the script gives the folder to Administrators")
+            return
+    suffix, shared = ("Windows.ps1", "C:\\Windows\\Temp") if windows else ("Unix.sh", "/var/tmp")
+    # The script passes this point only after the hash check and before the extraction.
+    anchor = "    Add-Type -AssemblyName System.IO.Compression.FileSystem\n" if windows \
+        else "    if command -v unzip >/dev/null 2>&1; then unzip"
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder).resolve()
+        base, log = folder / "shared", folder / "ran.txt"
+        base.mkdir()
+        falcon_package(base / "agent-shield.zip", "GOOD")
+        falcon_package(folder / "other.zip", "CHANGED")
+        prepared = base / "agent-shield"
+        prepared.mkdir()
+        (prepared / "mine.txt").write_text("mine")
+
+        def run(name, change=lambda text: text):
+            source = ROOT / "integrations/falcon-rtr/rtr-scripts" / ("AgentShield-%s-%s" % (name, suffix))
+            script = folder / source.name
+            text = source.read_text(encoding="utf-8").replace("'%s'" % shared, "'%s'" % base)
+            script.write_text(change(text), encoding="utf-8", newline="\n")
+            command = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"] if windows else ["bash"]
+            done = subprocess.run(command + [str(script)], env=dict(os.environ, AS_TEST_LOG=str(log)),
+                                  capture_output=True, text=True, errors="replace", timeout=120)
+            return done.stdout + done.stderr
+
+        def attack(text):
+            digest = hashlib.sha256((base / "agent-shield.zip").read_bytes()).hexdigest()
+            swap = "Copy-Item -LiteralPath '%s' -Destination $zip -Force\n" if windows else "cp '%s' \"$ZIP\"\n"
+            check(text.count(anchor) == 1, "Falcon staging: the test finds the point after the hash check")
+            return text.replace("<AGENTSHIELD_PACKAGE_SHA256>", digest, 1) \
+                .replace(anchor, swap % (folder / "other.zip") + anchor)
+
+        output = run("Apply", attack)
+        ran = log.read_text(encoding="utf-8").splitlines() if log.exists() else ["nothing", "", ""]
+        good = '"outcome":"already_compliant"' in output and '"cleanup_ok":true' in output
+        check(good, "Falcon staging: the apply script completes", "" if good else output[-400:])
+        check(ran[0] == "GOOD", "Falcon staging: a ZIP changed after the hash check does not run", ran[0])
+        check(ran[1] and Path(ran[1]) != prepared, "Falcon staging: nothing runs from a folder that existed before", ran[1])
+        if windows:
+            private = set(re.findall(r";;;([^)]+)\)", ran[2])) == {"SY", "BA"} and "D:P" in ran[2]
+        else:
+            private = ran[2] == "drwx------"
+        check(private, "Falcon staging: only the administrator can open the work folder", ran[2])
+        left = sorted(p.name for p in base.iterdir())
+        check(left == ["agent-shield"], "Falcon staging: the apply script removes its files and no others", left)
+
+        stale = base / ("agentshield-" + "0" * 32 if windows else "agentshield.AbCd1234")
+        stale.mkdir()
+        (base / "agentshield-notes").mkdir()
+        output = run("Cleanup")
+        left = sorted(p.name for p in base.iterdir())
+        check('"cleanup_ok":true' in output and stale.name not in left and "agentshield-notes" in left,
+              "Falcon staging: the cleanup script removes an old work folder", output[-200:])
+
+
 def main():
     dist = Path(sys.argv[1])
     package, integrations = dist / "agent-shield.zip", dist / "agent-shield-integrations.zip"
@@ -151,6 +227,7 @@ def main():
     if "--install" in sys.argv[2:]:
         check_install(package)
         check_get(dist.resolve(), package.resolve())
+        check_falcon()
     print("PACKAGE-LAYOUT: DONE fail=%d" % failures)
     return 1 if failures else 0
 
